@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<title>Trail de Noël, carte des parcours</title>
+<meta name="claude:search" content="Carte interactive des quatre parcours du Trail de Noël à Cassis, le 19 décembre 2026 : La Cassidaine 21 km, La Janot 15 km, La Calade 10 km et La Nocturne 9,5 km. On zoome jusqu'aux rues, on affiche ou masque chaque course, on lit les kilomètres, le sens de course et le profil altimétrique.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#12233f;--soft:#51607a}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;background:#fff;color:var(--ink);font:500 15px/1.35 Poppins,system-ui,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header{background:var(--ink);color:#fff;padding:9px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{white-space:nowrap;font-size:21px;line-height:1.1;margin:0}header span{font-size:13px;text-align:right}
+#map{flex:1;background:#f0eee6;font-family:inherit}
+#panel{padding:10px 12px 12px;box-shadow:0 -2px 12px #0002;z-index:1000}
+#tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#tabs button{min-height:52px;border-radius:12px;background:var(--c);color:#fff;font-weight:700;font-size:17px;line-height:1.1;padding:4px 2px}
+#tabs small{display:block;font-size:13px;font-weight:500}
+#tabs button{position:relative}
+#tabs #all{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink);font-size:15px}
+#tabs button[aria-pressed=false]{background:#e9edf3;color:var(--soft)}
+.tk{position:absolute;top:4px;right:4px;fill:#fff3;stroke:#fff;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.tk path{fill:none;stroke-width:2}
+[aria-pressed=false] .tk{fill:#fff;stroke:var(--c)}[aria-pressed=false] .tk path{display:none}
+#info{margin-top:9px;min-height:40px}
+#info b{font-size:17px}
+#info p{margin:0;color:var(--soft);font-size:14px}
+#prof{display:block;width:100%;height:74px;margin-top:6px;touch-action:none;cursor:crosshair}
+#prof[hidden]{display:none}
+.km{width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--c);color:var(--c);font:700 12px/20px Poppins,sans-serif;text-align:center}
+.ar svg{display:block}
+.sp{display:grid;place-items:center;cursor:pointer}
+.sp i{width:13px;height:13px;border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 0 0 4px #fff9,0 1px 6px 3px #0003}
+.sp.s i{width:8px;height:8px;border-width:2px;box-shadow:0 0 0 2px #fff9}
+.leaflet-popup-content{margin:12px 14px;font:500 14px/1.3 Poppins,sans-serif;color:var(--ink)}
+.leaflet-popup-content b{display:block;font-size:15px;margin-right:18px}
+.pr{display:flex;align-items:center;gap:8px;margin-top:8px;white-space:nowrap}
+.pr em{font-style:normal;color:#fff;background:var(--c);border-radius:7px;padding:3px 8px;font-weight:700;margin-right:4px}
+#gps{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#fff;box-shadow:0 1px 6px #0006;color:var(--ink)}
+#gps svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2}
+#gps[aria-pressed=true]{background:#1473e6;color:#fff}
+#gps.off{color:#1473e6}
+#msg{position:absolute;left:12px;right:72px;top:12px;z-index:900;background:#fff;border-radius:12px;padding:10px 14px;box-shadow:0 2px 10px #0004;font-size:14px}
+#msg[hidden]{display:none}
+.me{width:20px;height:20px;border-radius:50%;background:#1473e6;border:3px solid #fff;box-shadow:0 1px 6px #0008;position:relative}
+.me::before{content:"";position:absolute;inset:-3px;border-radius:50%;background:#1473e6;z-index:-1;animation:pulse 2s ease-out infinite}
+@keyframes pulse{from{transform:scale(1);opacity:.6}to{transform:scale(2.8);opacity:0}}
+#key{display:inline-block;width:11px;height:11px;border-radius:50%;background:#fff;border:3px solid var(--ink);margin-right:5px;vertical-align:-1px}
+.sf{background:var(--ink);color:#fff;border:2px solid #fff;border-radius:9px;font:700 12px/1.15 Poppins,sans-serif;padding:5px 8px;text-align:center;box-shadow:0 2px 6px #0006;white-space:nowrap}
+.sf::before{display:none}
+.leaflet-bar a{width:44px!important;height:44px!important;line-height:44px!important;font-size:24px!important;color:var(--ink)!important}
+.leaflet-control-attribution{font-size:11px!important}
+</style></head><body>
+<header><h1>Trail de Noël</h1><span>Cassis, 19 décembre 2026</span></header>
+<div id="map" aria-label="Carte des parcours"><div id="msg" role="status" hidden></div></div>
+<section id="panel"><div id="tabs" role="group" aria-label="Afficher ou masquer les parcours"></div><div id="info" aria-live="polite"></div><svg id="prof" hidden role="img" aria-label="Profil altimétrique"></svg></section>
+<script src="lib/leaflet.js"></script>
+<script src="data.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),fr=n=>String(n).replace('.',',');
+const map=L.map('map',{zoomControl:false,minZoom:12.5,maxZoom:19,zoomSnap:.5,maxBounds:[[43.165,5.48],[43.275,5.612]],maxBoundsViscosity:.8});
+L.control.zoom({position:'topright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+map.attributionControl.setPrefix(false);
+// Fond de plan : images 1024 px affichées en 512, nommées niveau-x-y.
+// Le niveau 17 ne couvre que les abords des parcours ; le niveau 16 reste dessous.
+// Les images sont rangées par paquets JSON (webp en base64), chargés à la demande.
+const SHIFT={13:1,14:1,15:2,16:2,17:2},packs={};
+const load=k=>packs[k]??=fetch(`t/${k}.json`).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).catch(e=>{delete packs[k];throw e});
+const Tiles=L.GridLayer.extend({
+  createTile(c,done){const z=this._tileZoom-1,n=`${z+1}-${c.x}-${c.y}`,img=document.createElement('img');img.alt='';
+    if(!HI.has(n)){const d=document.createElement('div');setTimeout(()=>done(null,d));return d}
+    const s=SHIFT[z+1];load(`${z+1}-${c.x>>s}-${c.y>>s}`).then(p=>{img.onload=()=>{URL.revokeObjectURL(img.src);done(null,img)};
+      img.src=URL.createObjectURL(new Blob([Uint8Array.from(atob(p[n]),x=>x.charCodeAt(0))],{type:'image/webp'}))}).catch(e=>done(e,img));
+    return img}});
+const o={tileSize:512,minNativeZoom:13,keepBuffer:1};
+new Tiles({...o,maxZoom:19,maxNativeZoom:16,attribution:'Fond de carte : Plan IGN © IGN'}).addTo(map);
+new Tiles({...o,hi:true,minZoom:16.5,maxZoom:19,minNativeZoom:17,maxNativeZoom:17}).addTo(map);
+
+const line=(pane,ll,color,weight)=>L.polyline(ll,{pane,color,weight,interactive:false,smoothFactor:.2,renderer:pane.r}).addTo(map);
+const R=COURSES.map((c,i)=>{
+  const ll=c.p.map(p=>[p[0],p[1]]),dist=[0];
+  for(let j=1;j<ll.length;j++)dist.push(dist[j-1]+map.distance(ll[j-1],ll[j]));
+  const pane=map.createPane('c'+i);pane.style.zIndex=410+i;pane.style.pointerEvents='none';
+  const r=L.svg({pane:'c'+i,padding:.6});
+  const mk=(color,weight)=>L.polyline(ll,{pane:'c'+i,renderer:r,color,weight,interactive:false,smoothFactor:.2}).addTo(map);
+  return{...c,ll,dist,len:dist.at(-1),pane,casing:mk('#fff',9),top:mk(c.c,6)};
+});
+const at=(c,d)=>{d=Math.max(0,Math.min(c.len,d));let j=c.dist.findIndex(x=>x>=d);if(j<1)j=1;
+  const t=(d-c.dist[j-1])/((c.dist[j]-c.dist[j-1])||1),a=c.p[j-1],b=c.p[j],q=k=>a[k]+(b[k]-a[k])*t;
+  return{ll:[q(0),q(1)],e:q(2),a,b}};
+const marks=L.layerGroup().addTo(map),arrows=L.layerGroup().addTo(map);
+L.circleMarker([43.2133,5.5365],{radius:8,color:'#fff',weight:3,fillColor:'#12233f',fillOpacity:1,pane:'markerPane',renderer:L.svg({pane:'markerPane'})})
+ .bindTooltip('DÉPART<br>ARRIVÉE',{permanent:true,direction:'bottom',className:'sf',offset:[0,12]}).addTo(map);
+// on = parcours affichés ; sel = l'indice du parcours quand un seul est affiché, sinon -1
+const on=new Set(R.map((_,i)=>i));
+let sel=-1,dot=null;
+
+function widths(){
+  const z=map.getZoom(),w=z<14?5:z<16?6:8,vis=[...on].sort();
+  R.forEach((c,i)=>{const off=on.has(i)?((vis.length-1)/2-vis.indexOf(i))*w*.72:0;
+    c.pane.style.display=on.has(i)?'':'none';
+    c.pane.style.transform=`translate(${off}px,${off}px)`;
+    c.casing.setStyle({weight:w+(sel<0?2:4)});c.top.setStyle({weight:w});});
+}
+const K=Math.cos(43.21*Math.PI/180);
+const splits=L.layerGroup().addTo(map);
+const chips=(a,s)=>a.length?`<div class="pr"><span>${s}</span><span>${a.map(d=>`<em style="--c:${R.find(c=>c.d===d).c}">${d}</em>`).join('')}</span></div>`:'';
+function drawSplits(){
+  splits.clearLayers();const z=map.getZoom(),sm=z<15;
+  const seen=a=>sel>=0?a:a.filter(d=>on.has(R.findIndex(c=>c.d===d)));
+  // à plusieurs : seulement là où les parcours affichés se séparent entre eux
+  SPLITS.forEach(p=>{const g=seen(p.g),s=seen(p.s),d=seen(p.d);if(sel>=0?![...g,...s,...d].includes(R[sel].d):[g,s,d].filter(a=>a.length).length<2)return;
+    const km=sel>=0?`, km ${fr(p.km[R[sel].d].toFixed(1))}`:'';
+    L.marker(p.ll,{title:'Séparation des parcours',alt:'Séparation des parcours',zIndexOffset:500,icon:L.divIcon({className:'sp'+(sm?' s':''),iconSize:sm?[26,26]:[40,40],html:'<i></i>'})})
+     .bindPopup(`<b>Séparation${km}</b>${chips(g,'← À gauche')}${chips(s,'↑ Tout droit')}${chips(d,'→ À droite')}`,{autoPanPadding:[20,20]}).addTo(splits)});
+}
+function decorate(){
+  arrows.clearLayers();marks.clearLayers();
+  const z=map.getZoom(),view=map.getBounds().pad(.2),mpp=40075016*K/(256*2**z),s=z<14?7:z<16?8:10;
+  // Sens de course : petits chevrons blancs dans l'épaisseur du trait, un peu décalés d'une course à l'autre
+  R.forEach((c,i)=>{if(!on.has(i))return;
+    const gap=(sel<0?80:60)*mpp;
+    for(let d=gap*(.5+(sel<0?i*.22:0)),miss=0;d<c.len-6*mpp;d+=miss?4*mpp:gap){miss=0;const p=at(c,d);if(!view.contains(p.ll))continue;
+      const u=at(c,d-8*mpp).ll,v=at(c,d+8*mpp).ll,y=v[0]-u[0],x=(v[1]-u[1])*K;
+      if(Math.hypot(x,y)*111195<15.5*mpp){miss=1;continue} // virage : on avance jusqu'à une portion droite
+      const ang=Math.atan2(-y,x)*180/Math.PI;
+      L.marker(p.ll,{pane:'c'+i,interactive:false,keyboard:false,zIndexOffset:9000,icon:L.divIcon({className:'ar',iconSize:[s,s],html:`<svg width="${s}" height="${s}" viewBox="0 0 10 10" style="transform:rotate(${ang}deg)"><path d="M3.2 1.8 6.8 5 3.2 8.2" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`})}).addTo(arrows)}});
+  if(sel<0)return;const c=R[sel],step=z<13.5?2:1;
+  for(let k=step;k*1000<c.len;k+=step){const p=at(c,k*1000);if(!view.contains(p.ll))continue;
+    // un kilomètre qui tombe sur un rond de séparation est décalé au-dessus
+    const q=map.latLngToContainerPoint(p.ll),hit=SPLITS.some(s=>[...s.g,...s.s,...s.d].includes(c.d)&&map.latLngToContainerPoint(s.ll).distanceTo(q)<22);
+    L.marker(p.ll,{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,hit?37:13],html:`<div class="km" style="--c:${c.c}">${k}</div>`})}).addTo(marks)}
+}
+const resume=c=>`<b style="color:${c.c}">${c.n}</b><p>Départ ${c.h} · ${c.dp} m D+ · ${c.r.includes('et')?'Ravitos':'Ravito'} ${c.r}</p>`;
+function profile(){
+  const s=$('prof');s.toggleAttribute('hidden',sel<0);if(sel<0)return;
+  const c=R[sel],W=s.clientWidth,H=74,max=Math.max(...c.p.map(p=>p[2]))*1.08,X=d=>d/c.len*W,Y=e=>H-16-e/max*(H-20);
+  const pts=c.p.map((p,i)=>`${X(c.dist[i]).toFixed(1)},${Y(p[2]).toFixed(1)}`).join(' ');
+  const st=c.len>12000?5:2;let t='';for(let k=st;k*1000<c.len-600;k+=st)t+=`<text x="${X(k*1000)}" y="${H-2}" font-size="13" text-anchor="middle" fill="#51607a">${k} km</text>`;
+  s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  s.innerHTML=`<polygon points="0,${H-16} ${pts} ${W},${H-16}" fill="${c.c}" opacity=".25"/><polyline points="${pts}" fill="none" stroke="${c.c}" stroke-width="2"/>${t}<line id="cur" y1="0" y2="${H-16}" stroke="#12233f" stroke-width="2" visibility="hidden"/>`;
+}
+function scrub(e){
+  if(sel<0)return;const c=R[sel],b=$('prof').getBoundingClientRect(),d=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))*c.len,p=at(c,d);
+  const l=$('cur'),x=d/c.len*b.width;l.setAttribute('x1',x);l.setAttribute('x2',x);l.setAttribute('visibility','visible');
+  if(!dot)dot=L.circleMarker(p.ll,{radius:10,color:'#12233f',weight:4,fillColor:'#fff',fillOpacity:1,pane:'markerPane',interactive:false,renderer:L.svg({pane:'markerPane',padding:.6})}).addTo(map);
+  dot.setLatLng(p.ll);if(!map.getBounds().pad(-.08).contains(p.ll))map.panTo(p.ll,{animate:false});
+  $('info').innerHTML=`<b style="color:${c.c}">Km ${fr((d/1000).toFixed(1))}</b><p>Altitude ${Math.round(p.e)} m</p>`;
+}
+$('prof').addEventListener('pointerdown',e=>{try{$('prof').setPointerCapture(e.pointerId)}catch{}scrub(e)});
+$('prof').addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)scrub(e)});
+function update(){
+  sel=on.size===1?[...on][0]:-1;if(dot){dot.remove();dot=null}
+  const all=on.size===R.length;
+  $('all').innerHTML=on.size?'Tout<small>masquer</small>':'Tout<small>afficher</small>';
+  R.forEach((c,i)=>$('p'+i).setAttribute('aria-pressed',on.has(i)));
+  $('info').innerHTML=sel>=0?resume(R[sel]):!on.size?'<b>Aucun parcours affiché</b><p>Touche une distance pour l’afficher.</p>':
+    `<b>${all?'Les 4 parcours':R.filter((_,i)=>on.has(i)).map(c=>c.n).join(', ')}</b><p><span id="key"></span>Séparation des parcours : touche un rond pour voir qui va où.</p>`;
+  map.closePopup();profile();map.invalidateSize({animate:false,pan:false});widths();decorate();drawSplits();
+}
+const tick='<svg class="tk" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M4.6 8.2 7 10.6 11.4 5.8"/></svg>';
+$('tabs').innerHTML='<button id="all" style="--c:#12233f"></button>'+R.map((c,i)=>`<button id="p${i}" style="--c:${c.c}" aria-label="${c.n}, ${c.d} km">${tick}<span>${c.d}<small>km</small></span></button>`).join('');
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='all'){if(on.size)on.clear();else R.forEach((_,i)=>on.add(i))}
+  else{const i=+b.id.slice(1);on.has(i)?on.delete(i):on.add(i)}
+  update()});
+map.on('zoomend',()=>{widths();drawSplits()});map.on('moveend',decorate);
+addEventListener('resize',()=>{map.invalidateSize();profile()});
+map.setView([43.2215,5.546],13,{animate:false});
+update();
+map.fitBounds(L.latLngBounds(R.flatMap(c=>c.ll)),{padding:[22,22],animate:false});
+// Position en direct : reste dans le téléphone, rien n'est envoyé.
+// Trois états : éteint, suivi (carte centrée), allumé sans suivi (après un déplacement de la carte à la main).
+let watch=null,follow=false,me=null,halo=null,tmr=0,lock=null,last=null,out=null;
+const gpsBox=L.control({position:'bottomright'});
+gpsBox.onAdd=()=>{const b=L.DomUtil.create('button');b.id='gps';b.setAttribute('aria-label','Ma position');b.setAttribute('aria-pressed','false');
+  b.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
+  L.DomEvent.disableClickPropagation(b);b.onclick=()=>!watch?start():follow?stop():(follow=true,centre(),paint());return b};
+gpsBox.addTo(map);
+const say=(t,ms=6000)=>{clearTimeout(tmr);$('msg').textContent=t;$('msg').hidden=!t;if(t&&ms)tmr=setTimeout(()=>$('msg').hidden=true,ms)};
+const paint=()=>{$('gps').setAttribute('aria-pressed',follow);$('gps').classList.toggle('off',!!watch&&!follow)};
+const inside=ll=>map.options.maxBounds&&L.latLngBounds(map.options.maxBounds).contains(ll);
+function centre(){if(last&&inside(last))map.setView(last,Math.max(map.getZoom(),16),{animate:false})}
+async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
+function start(){
+  if(!navigator.geolocation)return say('Ce navigateur ne donne pas la position.');
+  follow=true;say('Recherche du GPS…',0);
+  watch=navigator.geolocation.watchPosition(p=>{
+    const first=!last;last=[p.coords.latitude,p.coords.longitude];const a=p.coords.accuracy;
+    if(!me){me=L.marker(last,{interactive:false,keyboard:false,zIndexOffset:20000,icon:L.divIcon({className:'',iconSize:[20,20],html:'<div class="me"></div>'})}).addTo(map);
+      halo=L.circle(last,{radius:a,color:'#1473e6',weight:1,fillOpacity:.12,interactive:false}).addTo(map)}
+    me.setLatLng(last);halo.setLatLng(last).setRadius(a);
+    const was=out;out=!inside(last);
+    if(out){if(was!==true)say('Tu es en dehors de la carte : ton point apparaîtra en arrivant à Cassis.',9000)}
+    else{if(was!==false&&follow)centre();else if(follow)map.panTo(last,{animate:false});
+      if(a>50)say(`Position approximative (± ${Math.round(a)} m)`,4000);else if(first||was||/GPS|Signal/.test($('msg').textContent))say('')}
+  },e=>{if(e.code===1){stop();say('Position refusée. Autorise la localisation pour ce site dans les réglages du navigateur, puis réessaie.',12000)}
+    else say('Signal GPS perdu, nouvelle recherche…',0)},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+  awake();paint();
+}
+function stop(){navigator.geolocation.clearWatch(watch);watch=null;follow=false;last=out=null;me?.remove();halo?.remove();me=halo=null;lock?.release?.();lock=null;say('');paint()}
+map.on('dragstart',()=>{if(follow){follow=false;paint()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&watch)awake()});
+self.__map=map;
+}
+</script>
+</body></html>

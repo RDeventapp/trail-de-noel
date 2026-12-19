@@ -19,12 +19,12 @@ function pack(p){let s='',a=[0,0,0];const w=v=>{v=v<0?~(v<<1):v<<1;while(v>=32){
 function unpack(s){const p=[],a=[0,0,0];let i=0;while(i<s.length){for(let k=0;k<3;k++){let r=0,b=0,v;do{v=s.charCodeAt(i++)-63;r|=(v&31)<<b;b+=5}while(v>=32);a[k]+=r&1?~(r>>1):r>>1}p.push([a[0]/1e5,a[1]/1e5,a[2]])}return p}
 // Un événement reçu par lien n'est pas de confiance : on ne garde que ce qui a la bonne forme
 function check(e){
-  const t=(v,n)=>String(v??'').slice(0,n),num=v=>Number.isFinite(v)?v:null;
+  const HH=h=>/^\d\d:\d\d$/.test(h)?h:'',t=(v,n)=>String(v??'').slice(0,n),num=v=>Number.isFinite(v)?v:null;
   if(!e||!/^[a-z0-9]{4,20}$/.test(e.id)||!Array.isArray(e.cs)||!e.cs.length)throw Error('événement invalide');
-  return{id:e.id,nom:t(e.nom,80),lieu:t(e.lieu,60),date:/^\d{4}-\d\d-\d\d$/.test(e.date)?e.date:'',cs:e.cs.slice(0,20).map((c,i)=>{
+  return{id:e.id,teams:Number.isInteger(e.teams)?Math.max(1,Math.min(8,e.teams)):2,nom:t(e.nom,80),lieu:t(e.lieu,60),date:/^\d{4}-\d\d-\d\d$/.test(e.date)?e.date:'',cs:e.cs.slice(0,20).map((c,i)=>{
     const p=typeof c.p==='string'?unpack(c.p):c.p;
     if(!Array.isArray(p)||p.length<2||!p.every(q=>q.length===3&&q.every(Number.isFinite)&&Math.abs(q[0])<=85&&Math.abs(q[1])<=180))throw Error('tracé invalide');
-    return{n:t(c.n,60),c:/^#[0-9a-f]{6}$/i.test(c.c)?c.c:COL[i%COL.length],h:/^\d\d:\d\d$/.test(c.h)?c.h:'',r:t(c.r,60),p,len:num(c.len)||1,up:num(c.up),dn:num(c.dn),hi:num(c.hi),lo:num(c.lo)}})};
+    return{n:t(c.n,60),c:/^#[0-9a-f]{6}$/i.test(c.c)?c.c:COL[i%COL.length],h:/^\d\d:\d\d$/.test(c.h)?c.h:'',r:t(c.r,60),j:[1,2].includes(c.j)?c.j:0,f:HH(c.f),b:(Array.isArray(c.b)?c.b:[]).slice(0,20).map(x=>[num(x?.[0]),HH(x?.[1])]),p,len:num(c.len)||1,up:num(c.up),dn:num(c.dn),hi:num(c.hi),lo:num(c.lo)}})};
 }
 const heure=h=>h?h.replace(':','h'):'';
 // Étiquette courte d'un parcours : sa distance, arrondie
@@ -68,7 +68,7 @@ function form(old){
   const draw=()=>{
     $('cos').innerHTML=e.cs.map((c,i)=>`<div class="co" data-i="${i}" style="--c:${c.c}"><div class="hd"><button class="sw" data-a="col" aria-label="Changer la couleur"></button><input data-k="n" value="${esc(c.n)}" aria-label="Nom du parcours" placeholder="Nom du parcours" maxlength="60">${ib('rm','Retirer ce parcours','')}</div>
 <p class="mt"><span><b>${fr((c.len/1000).toFixed(1))}</b> km</span>${c.up==null?'<span>Pas d’altitude dans ce GPX</span>':`<span><b>${c.up}</b> m D+</span><span><b>${c.dn}</b> m D−</span>`}</p>
-<div class="two"><label>Départ<input data-k="h" type="time" value="${c.h}"></label><label>Ravitos (facultatif)<input data-k="r" value="${esc(c.r)}" placeholder="km 5,5 et 10" maxlength="60"></label></div></div>`).join('');ready()};
+<div class="two"><label>Départ<input data-k="h" type="time" value="${c.h}"></label><label>Barrière arrivée<input data-k="f" type="time" value="${c.f||''}"></label></div><label>Ravitos (facultatif)<input data-k="r" value="${esc(c.r)}" placeholder="km 5,5 et 10" maxlength="60"></label></div>`).join('');ready()};
   $('cos').oninput=v=>{const k=v.target.dataset.k;if(k)e.cs[+v.target.closest('.co').dataset.i][k]=v.target.value};
   $('cos').onclick=v=>{const b=v.target.closest('button');if(!b)return;const d=b.closest('.co'),i=+d.dataset.i;
     if(b.dataset.a==='rm'){e.cs.splice(i,1);draw()}
@@ -93,15 +93,18 @@ function show(e){
   $('carte').hidden=false;$('event').textContent='Analyse des parcours…';
   setTimeout(()=>{
     const lab=labels(e.cs),r=GEO.analyse(e.cs);
-    openMap({...e,NET:r.NET,INTER:r.INTER,cs:e.cs.map((c,i)=>({...c,d:String(i),lab:lab[i],h:heure(c.h),sh:r.shared[i]}))});
+    const E={...e,NET:r.NET,INTER:r.INTER,cs:e.cs.map((c,i)=>({...c,d:String(i),lab:lab[i],t:c.h,h:heure(c.h),sh:r.shared[i]}))};
+    E.save=()=>{e.teams=E.teams;E.cs.forEach((c,i)=>Object.assign(e.cs[i],{h:c.t||'',j:c.j||0,f:c.f||'',b:c.b||[]}));try{STORE.put(e)}catch{toast('Sauvegarde impossible sur ce téléphone')}};openMap(E);
     $('share').onclick=async()=>share(e.nom,await toLink(e))},30);
 }
 const script=s=>new Promise((ok,ko)=>{const x=document.createElement('script');x.src=s;x.onload=ok;x.onerror=ko;document.body.append(x)});
 async function cassis(){
   $('carte').hidden=false;await Promise.all([script('data.js'),script('net.js')]);
   const K={Jonction:'Collision','Séparation et jonction':'Séparation et collision'};
-  openMap({nom:'Trail de Noël',lieu:'Cassis',date:'2026-12-19',tiles:HI,NET,INTER:INTER.map(x=>({...x,k:K[x.k]||x.k})),
-    cs:COURSES.map(c=>({...c,lab:c.d,up:+c.dp,r:c.r,dn:GEO.measure(c.p).dn,hi:Math.max(...c.p.map(p=>p[2])),lo:Math.min(...c.p.map(p=>p[2]))}))});
+  let o={};try{o=JSON.parse(localStorage.getItem('plan:cassis'))||{}}catch{}
+  const E={id:'cassis',teams:o.teams||4,nom:'Trail de Noël',lieu:'Cassis',date:'2026-12-19',tiles:HI,NET,INTER:INTER.map(x=>({...x,k:K[x.k]||x.k})),
+    cs:COURSES.map((c,i)=>({...c,t:c.h.replace('h',':'),j:0,f:'',b:[],len:GEO.measure(c.p).len,...o.cs?.[i],lab:c.d,up:+c.dp,r:c.r,dn:GEO.measure(c.p).dn,hi:Math.max(...c.p.map(p=>p[2])),lo:Math.min(...c.p.map(p=>p[2]))}))};
+  E.save=()=>{try{localStorage.setItem('plan:cassis',JSON.stringify({teams:E.teams,cs:E.cs.map(c=>({t:c.t,j:c.j,f:c.f,b:c.b}))}))}catch{}};openMap(E);
   $('share').onclick=()=>share('Trail de Noël',location.origin+location.pathname+'#cassis');
 }
 

@@ -7,6 +7,8 @@ En ligne : https://rdeventapp.github.io/trail-de-noel/
 - `index.html` : écrans et style
 - `app.js` : accueil, création d'événement, sauvegarde dans le téléphone, partage par lien
 - `geo.js` : lecture des GPX, distance, dénivelé, tronc commun, intersections, sections
+- `plan.js` : calcul du plan de balisage (équipes, postes, retrait) selon départs et barrières horaires
+- `balise.js` : écran Balisage
 - `map.js` : carte, position GPS, boussole, profil, détails
 - `data.js`, `net.js`, `t/` : événement Trail de Noël (Cassis), vérifié avec les données de rues IGN
 

@@ -241,5 +241,19 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden&&watch)awa
 $('open').onclick=()=>{list();$('list').hidden=false};$('shut').onclick=()=>$('list').hidden=true;
 $('rows').addEventListener('click',e=>{const t=e.target.closest('tr[data-n]');if(t)go(+t.dataset.n)});
 $('rows').addEventListener('keydown',e=>{const t=e.target.closest('tr[data-n]');if(t&&e.key==='Enter')go(+t.dataset.n)});
+// Portions du plan de balisage mises en avant sur la carte
+const hlPane=map.createPane('hl',map.getPane('rotatePane'));hlPane.style.zIndex=480;hlPane.style.pointerEvents='none';
+const hl=L.layerGroup().addTo(map),hr=L.svg({pane:'hl',padding:1});
+function high(l,text){
+  hl.clearLayers();$('hlb').hidden=!l;map.getContainer().classList.toggle('dim',!!l);if(!l)return;
+  if(on.size<R.length){R.forEach((_,i)=>on.add(i));update()}
+  const B=L.latLngBounds([]);
+  const ls=l.map(([i,a,b,c])=>{const r=R[i],k=r.len/r.tot,x=a*k,y=b*k,g=[at(r,x).ll,...r.ll.filter((_,j)=>r.dist[j]>x&&r.dist[j]<y),at(r,y).ll];g.forEach(q=>B.extend(q));return[g,c]});
+  ls.forEach(([g])=>L.polyline(g,{pane:'hl',renderer:hr,interactive:false,color:'#fff',weight:12,smoothFactor:0}).addTo(hl));
+  ls.forEach(([g,c])=>L.polyline(g,{pane:'hl',renderer:hr,interactive:false,color:c,weight:7,smoothFactor:0}).addTo(hl));
+  $('hlt').innerHTML=text;if(follow){follow=false;paint()}map.fitBounds(B,{padding:[30,40],animate:false});
+}
+$('hlb').onclick=()=>{high();$('plan').hidden=false};
+baliser(EV,{high,go,save:EV.save||(()=>{})});
 self.__go=go;self.__map=map;self.__ev=EV;self.__heading=h=>{drawn=0;heading(h,1)};
 }

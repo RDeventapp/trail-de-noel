@@ -111,6 +111,26 @@ input:focus{outline:none;border-color:var(--ink)}
 .err{color:#b00020;margin:12px 0}.hint{color:var(--soft);font-size:14px;margin:14px 0}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:3000;background:var(--ink);color:#fff;border-radius:12px;padding:13px 16px;text-align:center;box-shadow:0 3px 14px #0005}
 #event{min-width:0}#event b,#event i{display:block;font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}#acts button,#p-shut{min-height:44px;margin:8px 0 0;border-radius:12px;background:var(--ink);color:#fff;font-weight:700;font-size:15px;padding:0 14px}
+#acts #open{background:#e9edf3;color:var(--ink)}#info{min-height:0}
+#plan{position:fixed;inset:0;background:#fff;z-index:2000;overflow:auto;padding:0 16px calc(28px + env(safe-area-inset-bottom))}
+#p-tabs{display:grid;grid-template-columns:repeat(4,auto);gap:2px;background:#e9edf3;border-radius:12px;padding:4px;margin-bottom:14px}
+#p-tabs button{min-height:42px;border-radius:9px;background:none;font-size:14px;padding:0 2px}#p-tabs [aria-pressed=true]{background:#fff;font-weight:700;box-shadow:0 1px 4px #0002}#p-tabs :disabled{opacity:.35}
+.tip{font-size:18px;line-height:1.35;margin:0 0 14px}.tip b{font-weight:700}
+h4{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:17px;margin:0 0 6px}h4>span:not(.nm){font-size:14px;font-weight:700;white-space:nowrap}
+.jb{border-top:1px solid #dde3ea;padding:14px 0}.jb+h4{border-top:1px solid #dde3ea;padding-top:16px}ol+h4{margin-top:18px}
+.rw{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:16px}.rw span{margin-left:auto;color:var(--soft);font-size:14px}
+.sb{margin:6px 0 0;color:var(--soft);font-size:14px}.ch{font-style:normal;display:inline-block;background:var(--c);color:#fff;border-radius:7px;padding:1px 7px;font-weight:700;font-size:13px}
+.kp{color:#a80024}
+.ac{display:flex;align-items:center;gap:18px;margin-top:4px}.lk{min-height:44px;background:none;padding:0;color:#0b4fd0;font-weight:700;font-size:15px}.sb .lk{font-size:14px}
+.tc{margin-left:auto;display:flex;align-items:center;gap:8px;min-height:44px;background:none;font-weight:700;font-size:15px}.tc i{width:24px;height:24px;border-radius:8px;border:2px solid #9fb0c6;display:grid;place-items:center}
+.tc[aria-pressed=true]{color:#00734a}.tc[aria-pressed=true] i{background:#00915a;border-color:#00915a}.tc[aria-pressed=true] i:after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 3px 3px 0;transform:translateY(-1px) rotate(45deg)}
+.st{display:flex;align-items:center;gap:6px;margin-bottom:14px;font-size:16px}.st span{flex:1}.st button{width:44px;height:44px;border-radius:12px;background:#e9edf3;font-size:22px;font-weight:700}.st button:disabled{opacity:.35}.st b{min-width:34px;text-align:center;font-size:20px}
+ol{margin:0;padding-left:22px}li{margin:0 0 7px}details{margin:4px 0}summary{color:var(--soft);font-size:15px;min-height:32px;cursor:pointer}
+.br{display:grid;grid-template-columns:1fr 1fr 44px;gap:10px;align-items:end}.br .ib{margin-bottom:2px;font-size:17px}
+.dj{display:flex;align-items:center;gap:8px;margin:0 0 0 auto}select{min-height:44px;border:1.5px solid #c9d2de;border-radius:12px;padding:0 10px;background:#fff;color:var(--ink);font:500 16px Poppins,system-ui,sans-serif}
+#hlb{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px;padding:0 14px;background:#fff;border-bottom:1px solid #dde3ea;font-size:15px}#hlb[hidden]{display:none}#hlb b{color:#0b4fd0}#hlb i{display:inline-block;width:18px;height:7px;border-radius:4px;margin:0 6px 1px 4px}
+.dim .leaflet-net-pane,.dim .leaflet-neta-pane{opacity:.28}
 </style></head><body>
 <main id="home" hidden>
 <div id="hero"><div><svg viewBox="0 0 584 190" aria-hidden="true" fill="none" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M160 112C210 60 250 20 330 26S440 78 500 58 560 20 600 12" stroke="#E4002B"/><path d="M160 112c60 4 96 50 160 46s90-60 150-48 70 40 130 38" stroke="#0B7BFF"/><path d="M160 112c44 40 70 86 130 90" stroke="#FF8A00"/><path d="M-20 150C40 150 60 112 160 112" stroke="#E4002B" stroke-dasharray="22 44" stroke-linecap="butt"/><path d="M-20 150C40 150 60 112 160 112" stroke="#0B7BFF" stroke-dasharray="22 44" stroke-dashoffset="-22" stroke-linecap="butt"/><path d="M-20 150C40 150 60 112 160 112" stroke="#FF8A00" stroke-dasharray="22 44" stroke-dashoffset="-44" stroke-linecap="butt"/><circle cx="160" cy="112" r="16" fill="#12233f" stroke="#fff" stroke-width="6"/></svg><h1>TraceTeam</h1><p>Tous les parcours d’un événement, sur une seule carte.</p><a class="main" href="#new">Créer un événement</a></div></div>
@@ -130,14 +150,19 @@ input:focus{outline:none;border-color:var(--ink)}
 <div id="carte" hidden>
 <header><h1><a href="#" aria-label="Tous les événements"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>TraceTeam</a></h1><span id="event"></span><button id="share" aria-label="Partager l’événement"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg></button></header>
 <div id="map" aria-label="Carte des parcours"><div id="msg" role="status" hidden></div></div>
+<button id="hlb" hidden><span id="hlt"></span><b>Retour au plan</b></button>
 <section id="list" hidden aria-label="Détails"><div class="top"><b>Détails</b><button id="shut">Fermer</button></div>
 <div id="views" role="group" aria-label="Type de détail"><button data-v="parcours" aria-pressed="true">Parcours</button><button data-v="intersections" aria-pressed="false">Intersections</button><button data-v="sections" aria-pressed="false">Sections</button></div><div id="rows"></div></section>
-<section id="panel"><div id="tabs" role="group" aria-label="Afficher ou masquer les parcours"></div><div id="low"><div id="info" aria-live="polite"></div><button id="open">Détails</button></div><svg id="prof" hidden role="img" aria-label="Profil altimétrique"></svg></section>
+<section id="plan" hidden aria-label="Plan de balisage"><div class="top"><b>Balisage</b><button id="p-shut">Fermer</button></div>
+<div id="p-tabs" role="group" aria-label="Étape"><button data-v="pose">Baliser</button><button data-v="poste">Postes</button><button data-v="retire">Débaliser</button><button data-v="heure">Horaires</button></div><div id="p-body"></div></section>
+<section id="panel"><div id="tabs" role="group" aria-label="Afficher ou masquer les parcours"></div><div id="low"><div id="info" aria-live="polite"></div></div><div id="acts"><button id="open">Détails</button><button id="plan-open">Balisage</button></div><svg id="prof" hidden role="img" aria-label="Profil altimétrique"></svg></section>
 </div>
 <div id="toast" role="status" hidden></div>
 <script src="lib/leaflet.js"></script>
 <script src="lib/leaflet-rotate.js"></script>
 <script src="geo.js"></script>
+<script src="plan.js"></script>
+<script src="balise.js"></script>
 <script src="map.js"></script>
 <script src="app.js"></script>
 </body></html>

@@ -34,10 +34,19 @@ h1{white-space:nowrap;font-size:21px;line-height:1.1;margin:0}header span{font-s
 .km{width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--c);color:var(--c);font:700 12px/20px Poppins,sans-serif;text-align:center}
 .ar svg{display:block}
 .sp{display:grid;place-items:center;cursor:pointer}
-.sp i{width:24px;height:24px;font:700 11px/18px Poppins,sans-serif;text-align:center;color:var(--ink);border-radius:50%;background:#fff;border:3px solid var(--ink);box-shadow:0 0 0 4px #fff9,0 1px 6px 3px #0003}
-.sp.s i{width:8px;height:8px;border-width:2px;box-shadow:0 0 0 2px #fff9}
+.sp i{width:24px;height:24px;font:700 12px/20px Poppins,sans-serif;text-align:center;color:#fff;border-radius:50%;background:var(--ink);border:2px solid #fff;box-shadow:0 1px 5px #0008}
+.sp.s i{width:10px;height:10px;border-width:2px}
 .leaflet-popup-content{margin:12px 14px;font:500 14px/1.3 Poppins,sans-serif;color:var(--ink)}
 .leaflet-popup-content b{display:block;font-size:15px;margin-right:18px}
+.ty{margin:2px 0 4px!important;color:var(--soft);font-size:13px}.pr small{display:block;color:var(--soft);font-size:13px;line-height:1.2}
+#low{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+#open,#shut{flex:none;margin-top:9px;min-height:44px;padding:0 14px;border-radius:12px;background:var(--ink);color:#fff;font-weight:700;font-size:14px}
+#list{position:fixed;inset:0;background:#fff;z-index:2000;overflow:auto;padding:0 14px 24px}#list[hidden]{display:none}
+.top{position:sticky;top:0;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 0 10px;font-size:20px;z-index:1}
+#list p{margin:0 0 8px;color:var(--soft);font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}th{font-size:13px;text-align:left;padding:6px 4px;border-bottom:2px solid var(--ink)}
+th em{font-style:normal;color:#fff;background:var(--c);border-radius:6px;padding:2px 6px}
+td{padding:9px 4px;border-bottom:1px solid #dde3ea;vertical-align:top}td small{display:block;color:var(--soft);font-size:13px}tr[data-n]{cursor:pointer}td:first-child{font-weight:700}
 .kt{position:absolute;left:calc(50% + 15px);top:50%;transform:translateY(-50%);background:#fff;color:var(--c);border:2px solid var(--c);border-radius:8px;padding:1px 6px;font:700 12px/1.3 Poppins,sans-serif;white-space:nowrap}
 .sp.s .kt{left:calc(50% + 9px)}
 .kp{display:block;margin:4px 0}
@@ -66,10 +75,12 @@ h1{white-space:nowrap;font-size:21px;line-height:1.1;margin:0}header span{font-s
 </style></head><body>
 <header><h1>Trail de Noël</h1><span>Cassis, 19 décembre 2026</span></header>
 <div id="map" aria-label="Carte des parcours"><div id="msg" role="status" hidden></div></div>
-<section id="panel"><div id="tabs" role="group" aria-label="Afficher ou masquer les parcours"></div><div id="info" aria-live="polite"></div><svg id="prof" hidden role="img" aria-label="Profil altimétrique"></svg></section>
+<section id="list" hidden aria-label="Liste des intersections"><div class="top"><b>Intersections</b><button id="shut">Fermer</button></div><p>Kilomètre de passage de chaque course. Touche une ligne pour la voir sur la carte.</p><div id="rows"></div></section>
+<section id="panel"><div id="tabs" role="group" aria-label="Afficher ou masquer les parcours"></div><div id="low"><div id="info" aria-live="polite"></div><button id="open">Intersections</button></div><svg id="prof" hidden role="img" aria-label="Profil altimétrique"></svg></section>
 <script src="lib/leaflet.js"></script>
 <script src="lib/leaflet-rotate.js"></script>
 <script src="data.js"></script>
+<script src="net.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),fr=n=>String(n).replace('.',',');
@@ -105,6 +116,19 @@ const at=(c,d)=>{d=Math.max(0,Math.min(c.len,d));let j=c.dist.findIndex(x=>x>=d)
   const t=(d-c.dist[j-1])/((c.dist[j]-c.dist[j-1])||1),a=c.p[j-1],b=c.p[j],q=k=>a[k]+(b[k]-a[k])*t;
   return{ll:[q(0),q(1)],e:q(2),a,b}};
 map.createPane('dots',map.getPane('rotatePane')).style.zIndex=500;
+// À plusieurs parcours : un seul trait par rue, avec les couleurs des courses en alternance
+const netPane=map.createPane('net',map.getPane('rotatePane'));netPane.style.zIndex=405;netPane.style.pointerEvents='none';
+const netArrows=map.createPane('neta',map.getPane('norotatePane'));netArrows.style.zIndex=410;netArrows.style.pointerEvents='none';
+const netR=L.svg({pane:'net',padding:1}),netL=L.layerGroup().addTo(map);
+NET.forEach(e=>{e.p=e.g.map(q=>[...q,0]);e.dist=[0];for(let j=1;j<e.g.length;j++)e.dist.push(e.dist[j-1]+map.distance(e.g[j-1],e.g[j]));e.len=e.dist.at(-1)});
+const shown=e=>R.filter((c,i)=>on.has(i)&&e.c[c.d]);
+function drawNet(){
+  netL.clearLayers();if(on.size<2)return;
+  const z=map.getZoom(),w=z<14?5:z<16?7:9,s=z<14?7:z<16?11:15,o={pane:'net',renderer:netR,interactive:false,smoothFactor:0};
+  const es=NET.map(e=>[e,shown(e)]).filter(x=>x[1].length);
+  es.forEach(([e])=>L.polyline(e.g,{...o,color:'#fff',weight:w+4}).addTo(netL));
+  es.forEach(([e,v])=>v.forEach((c,k)=>L.polyline(e.g,{...o,color:c.c,weight:w,...(v.length>1?{lineCap:'butt',dashArray:`${s+.5} ${s*(v.length-1)-.5}`,dashOffset:String(-k*s)}:{})}).addTo(netL)));
+}
 const marks=L.layerGroup().addTo(map),arrows=L.layerGroup().addTo(map);
 L.circleMarker([43.2133,5.5365],{radius:8,color:'#fff',weight:3,fillColor:'#12233f',fillOpacity:1,pane:'dots',renderer:L.svg({pane:'dots',padding:1})})
  .bindTooltip('DÉPART<br>ARRIVÉE',{permanent:true,direction:'bottom',className:'sf',offset:[0,12]}).addTo(map);
@@ -114,11 +138,11 @@ let sel=-1,dot=null;
 
 function widths(){
   const z=map.getZoom(),w=z<14?5:z<16?6:8,vis=[...on].sort();
-  R.forEach((c,i)=>{const off=on.has(i)?((vis.length-1)/2-vis.indexOf(i))*w*.72:0;
-    c.pane.style.display=on.has(i)?'':'none';
+  R.forEach((c,i)=>{const off=0;
+    c.pane.style.display=sel===i?'':'none';
     c.off=off;c.pane.style.transform=`translate(${off}px,${off}px)`;c.apane.style.display=c.pane.style.display;
     c.casing.setStyle({weight:w+(sel<0?2:4)});c.top.setStyle({weight:w});});
-  turned();
+  drawNet();turned();
 }
 // Les chevrons et leur décalage suivent la rotation de la carte
 function turned(){const b=map.getBearing(),t=b*Math.PI/180,x=Math.cos(t)-Math.sin(t),y=Math.sin(t)+Math.cos(t);
@@ -126,31 +150,49 @@ function turned(){const b=map.getBearing(),t=b*Math.PI/180,x=Math.cos(t)-Math.si
   R.forEach(c=>c.apane.style.transform=`translate(${c.off*x}px,${c.off*y}px)`)}
 const K=Math.cos(43.21*Math.PI/180);
 const splits=L.layerGroup().addTo(map);
-const chips=(a,s,km)=>a.length?`<div class="pr"><span>${s}</span><span>${a.map(d=>`<span class="kp"><em style="--c:${R.find(c=>c.d===d).c}">${d}</em>km ${fr(km[d].toFixed(1))}</span>`).join('')}</span></div>`:'';
+const kms=a=>a.map(k=>fr(k.toFixed(1))).join(' et '),col=d=>R.find(c=>c.d===d).c,idx=d=>R.findIndex(c=>c.d===d);
+// mouvements des courses affichées ; une intersection compte si ces courses y empruntent au moins 3 branches
+const moves=p=>p.m.map(m=>({...m,v:R.map(c=>c.d).filter(d=>m.c[d]&&on.has(idx(d)))})).filter(m=>m.v.length);
+const active=()=>INTER.map((p,n)=>({p,n:n+1,m:moves(p)})).filter(x=>x.m.length&&(sel>=0||new Set(x.m.flatMap(m=>[m.a,m.b])).size>2));
+const through=(x,d)=>x.m.flatMap(m=>m.v.includes(d)?m.c[d]:[]).sort((a,b)=>a-b);
+const card=x=>`<b>${x.n}. ${x.p.t}</b><p class="ty">${x.p.k}</p>`+x.m.map(m=>`<div class="pr"><span>${m.s[0].toUpperCase()+m.s.slice(1)}<small>en venant ${/^[eo]/.test(m.f)?'de l’':'du '}${m.f}</small></span><span>${m.v.map(d=>`<span class="kp"><em style="--c:${col(d)}">${d}</em>km ${kms(m.c[d])}</span>`).join('')}</span></div>`).join('');
 function drawSplits(){
-  splits.clearLayers();const z=map.getZoom(),sm=z<15;
-  const seen=a=>sel>=0?a:a.filter(d=>on.has(R.findIndex(c=>c.d===d)));
-  // à plusieurs : seulement là où les parcours affichés se séparent entre eux
-  SPLITS.forEach((p,n)=>{const g=seen(p.g),s=seen(p.s),d=seen(p.d);if(sel>=0?![...g,...s,...d].includes(R[sel].d):[g,s,d].filter(a=>a.length).length<2)return;
-    const tag=sel>=0&&z>=15?`<b class="kt" style="--c:${R[sel].c}">km ${fr(p.km[R[sel].d].toFixed(1))}</b>`:'';
-    L.marker(p.ll,{title:'Séparation des parcours',alt:'Séparation des parcours',zIndexOffset:500,icon:L.divIcon({className:'sp'+(sm?' s':''),iconSize:sm?[26,26]:[40,40],html:`<i>${sm?'':'ABCDEFGHIJKLMN'[n]}</i>${tag}`})})
-     .bindPopup(`<b>Intersection ${'ABCDEFGHIJKLMN'[n]}</b>${chips(g,'← À gauche',p.km)}${chips(s,'↑ Tout droit',p.km)}${chips(d,'→ À droite',p.km)}`,{autoPanPadding:[20,20]}).addTo(splits)});
+  splits.clearLayers();const z=map.getZoom(),sm=z<15;if(z<13.5)return;
+  active().forEach(x=>{const tag=sel>=0&&z>=16.5?`<b class="kt" style="--c:${R[sel].c}">km ${kms(through(x,R[sel].d))}</b>`:'';
+    L.marker(x.p.ll,{title:'Intersection '+x.n,alt:'Intersection '+x.n,zIndexOffset:500,icon:L.divIcon({className:'sp'+(sm?' s':''),iconSize:sm?[26,26]:[40,40],html:`<i>${sm?'':x.n}</i>${tag}`})})
+     .bindPopup(card(x),{autoPanPadding:[20,20],maxHeight:300,minWidth:220}).addTo(splits)});
 }
+function list(){
+  const a=active(),cs=R.filter((_,i)=>on.has(i));
+  $('rows').innerHTML=a.length?`<table><thead><tr><th>N°</th><th>Lieu</th>${cs.map(c=>`<th><em style="--c:${c.c}">${c.d}</em></th>`).join('')}</tr></thead><tbody>${a.map(x=>`<tr data-n="${x.n}" tabindex="0"><td>${x.n}</td><td>${x.p.t}<small>${x.p.k}</small></td>${cs.map(c=>`<td>${through(x,c.d).map(k=>fr(k.toFixed(1))).join('<br>')||'–'}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p>Affiche au moins un parcours.</p>';
+}
+function go(n){$('list').hidden=true;if(follow){follow=false;paint()}map.setView(INTER[n-1].ll,17,{animate:false});
+  splits.eachLayer(l=>l.options.title==='Intersection '+n&&l.openPopup())}
 function decorate(){
   arrows.clearLayers();marks.clearLayers();
   const z=map.getZoom(),view=map.getBounds().pad(.2),mpp=40075016*K/(256*2**z),s=z<14?7:z<16?8:10;
   // Sens de course : petits chevrons blancs dans l'épaisseur du trait, un peu décalés d'une course à l'autre
-  R.forEach((c,i)=>{if(!on.has(i))return;
-    const gap=(sel<0?80:60)*mpp;
+  R.forEach((c,i)=>{if(sel!==i)return;
+    const gap=60*mpp;
     for(let d=gap*(.5+(sel<0?i*.22:0)),miss=0;d<c.len-6*mpp;d+=miss?4*mpp:gap){miss=0;const p=at(c,d);if(!view.contains(p.ll))continue;
       const u=at(c,d-8*mpp).ll,v=at(c,d+8*mpp).ll,y=v[0]-u[0],x=(v[1]-u[1])*K;
       if(Math.hypot(x,y)*111195<15.5*mpp){miss=1;continue} // virage : on avance jusqu'à une portion droite
       const ang=Math.atan2(-y,x)*180/Math.PI;
       L.marker(p.ll,{pane:'a'+i,interactive:false,keyboard:false,zIndexOffset:9000,icon:L.divIcon({className:'ar',iconSize:[s,s],html:`<svg width="${s}" height="${s}" viewBox="0 0 10 10" style="transform:rotate(calc(${ang}deg + var(--b,0deg)))"><path d="M3.2 1.8 6.8 5 3.2 8.2" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`})}).addTo(arrows)}});
-  if(sel<0)return;const c=R[sel],step=z<13.5?2:1;
+  if(sel<0){
+    // double sens : les chevrons alternent
+    NET.forEach(e=>{const v=shown(e);if(!v.length||e.len<22*mpp)return;const dir=v.reduce((a,c)=>a|e.c[c.d],0),gap=70*mpp;let n=0;
+      for(let d=Math.min(gap/2,e.len/2),miss=0;d<e.len-6*mpp;d+=miss?4*mpp:gap){miss=0;
+        const p=at(e,d),u=at(e,d-8*mpp).ll,q=at(e,d+8*mpp).ll,y=q[0]-u[0],x=(q[1]-u[1])*K;
+        if(Math.hypot(x,y)*111195<14*mpp&&e.len>40*mpp){miss=1;continue}
+        const back=dir===2||dir===3&&n%2,ang=Math.atan2(-y,x)*180/Math.PI+(back?180:0);n++;
+        if(!view.contains(p.ll))continue;
+        L.marker(p.ll,{pane:'neta',interactive:false,keyboard:false,zIndexOffset:9000,icon:L.divIcon({className:'ar',iconSize:[s+1,s+1],html:`<svg width="${s+1}" height="${s+1}" viewBox="0 0 10 10" style="transform:rotate(calc(${ang}deg + var(--b,0deg)))"><path d="M3.2 1.8 6.8 5 3.2 8.2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`})}).addTo(arrows)}});
+    return}
+  const c=R[sel],step=z<13.5?2:1;
   for(let k=step;k*1000<c.len;k+=step){const p=at(c,k*1000);if(!view.contains(p.ll))continue;
     // un kilomètre qui tombe sur un rond de séparation est décalé au-dessus
-    const q=map.latLngToContainerPoint(p.ll),hit=SPLITS.some(s=>[...s.g,...s.s,...s.d].includes(c.d)&&map.latLngToContainerPoint(s.ll).distanceTo(q)<22);
+    const q=map.latLngToContainerPoint(p.ll),hit=INTER.some(s=>s.m.some(m=>m.c[c.d])&&map.latLngToContainerPoint(s.ll).distanceTo(q)<24);
     L.marker(p.ll,{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,hit?37:13],html:`<div class="km" style="--c:${c.c}">${k}</div>`})}).addTo(marks)}
 }
 const resume=c=>`<b style="color:${c.c}">${c.n}</b><p>Départ ${c.h} · ${c.dp} m D+ · ${c.r.includes('et')?'Ravitos':'Ravito'} ${c.r}</p>`;
@@ -177,7 +219,7 @@ function update(){
   $('all').innerHTML=on.size?'Tout<small>masquer</small>':'Tout<small>afficher</small>';
   R.forEach((c,i)=>$('p'+i).setAttribute('aria-pressed',on.has(i)));
   $('info').innerHTML=sel>=0?resume(R[sel]):!on.size?'<b>Aucun parcours affiché</b><p>Touche une distance pour l’afficher.</p>':
-    `<b>${all?'Les 4 parcours':R.filter((_,i)=>on.has(i)).map(c=>c.n).join(', ')}</b><p><span id="key"></span>Séparation des parcours : touche un rond pour voir qui va où, et à quel km.</p>`;
+    `<b>${all?'Les 4 parcours':R.filter((_,i)=>on.has(i)).map(c=>c.n).join(', ')}</b><p>Zoome et touche un numéro pour voir qui va où.</p>`;
   map.closePopup();profile();map.invalidateSize({animate:false,pan:false});widths();decorate();drawSplits();
 }
 const tick='<svg class="tk" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M4.6 8.2 7 10.6 11.4 5.8"/></svg>';
@@ -256,7 +298,10 @@ function start(){
 function stop(){navigator.geolocation.clearWatch(watch);watch=null;follow=false;last=out=head=null;if(turn){turn=false;aim(0)}me?.remove();halo?.remove();me=halo=null;lock?.release?.();lock=null;say('');paint()}
 map.on('dragstart',()=>{if(follow){follow=false;paint()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&watch)awake()});
-self.__map=map;self.__heading=h=>{drawn=0;heading(h,1)};
+$('open').onclick=()=>{list();$('list').hidden=false};$('shut').onclick=()=>$('list').hidden=true;
+$('rows').addEventListener('click',e=>{const t=e.target.closest('tr[data-n]');if(t)go(+t.dataset.n)});
+$('rows').addEventListener('keydown',e=>{const t=e.target.closest('tr[data-n]');if(t&&e.key==='Enter')go(+t.dataset.n)});
+self.__go=go;self.__map=map;self.__heading=h=>{drawn=0;heading(h,1)};
 }
 </script>
 </body></html>

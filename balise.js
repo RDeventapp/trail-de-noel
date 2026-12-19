@@ -15,13 +15,13 @@ function baliser(EV,ctx){
   const kp=j=>'p'+j.s.map(s=>C(s.ci).d+Math.round(s.a/100)+'-'+Math.round(s.b/100)).join('_'),ks=s=>'r'+C(s.ci).d;
   const V={
     pose(){
-      const eve=P.jobs.filter(j=>j.eve),n=EV.teams||2,go=Math.min(...P.jobs.filter(j=>!j.eve).map(j=>j.go));
+      const av=m=>m>540?Math.ceil(m/480)+' jours avant':'la veille',eve=P.jobs.filter(j=>j.eve),n=EV.teams||2,go=Math.min(...P.jobs.filter(j=>!j.eve).map(j=>j.go));
       const tip=!eve.length?`Tout peut être posé le matin même. Première équipe en route à <b>${T(go)}</b> au plus tard.`
-        :`À ${n} équipe${n>1?'s':''}, commence <b>la veille</b>.${P.best>n?` À ${P.best} équipes, tout tient le matin même.`:''}`;
+        :`À ${n} équipe${n>1?'s':''}, commence <b>${av(Math.max(...eve.map(j=>j.dur)))}</b>.${P.best>n?` À ${P.best} équipes, tout tient le matin même.`:''}`;
       const nt=P.night.map(x=>x.k?`${chip(x.ci)} après le km ${km(x.k)}`:chip(x.ci)).join(', ');
       return`<p class="tip">${tip}</p>
 <div class="st"><span>Équipes de 2</span><button data-t="-1" aria-label="Une équipe de moins" ${n<2?'disabled':''}>−</button><b>${n}</b><button data-t="1" aria-label="Une équipe de plus" ${n>7?'disabled':''}>+</button></div>
-${P.jobs.map((j,i)=>`<section class="jb"><h4>Équipe ${j.n}<span>${j.eve?'la veille':'départ '+T(j.go)+' max'}</span></h4>
+${P.jobs.map((j,i)=>`<section class="jb"><h4>Équipe ${j.n}<span>${j.eve?av(j.dur):'départ '+T(j.go)+' max'}</span></h4>
 ${j.s.map(s=>`<p class="rw">${chip(s.ci)} km ${km(s.a)} → ${km(s.b)}</p>`).join('')}
 <p class="sb">${km(j.len)} km, environ ${D(j.dur)}${j.bits.length?`, dont ${j.bits.length} petit${j.bits.length>1?'s bouts':' bout'} d’autres parcours à faire au passage`:''}</p>
 <div class="ac">${see('j'+i)}${tick(kp(j),'Posé')}</div></section>`).join('')}

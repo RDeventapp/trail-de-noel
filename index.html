@@ -4,22 +4,25 @@
 <meta name="apple-mobile-web-app-title" content="TraceTeam">
 <meta name="application-name" content="TraceTeam">
 <meta name="description" content="TraceTeam : les parcours GPX d'une course sur une seule carte, pour les équipes qui balisent, débalisent et circulent sur le terrain.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="lib/leaflet.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;700&display=swap">
 <style>
 :root{color-scheme:light;--ink:#12233f;--soft:#51607a}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
-body{margin:0;display:flex;flex-direction:column;background:#fff;color:var(--ink);font:500 15px/1.35 Poppins,system-ui,sans-serif;overflow:hidden}
+body{margin:0;background:#fff;color:var(--ink);font:500 15px/1.35 Poppins,system-ui,sans-serif}
+[hidden]{display:none!important}
+#carte{height:100%;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-header{background:var(--ink);color:#fff;padding:9px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
-h1{white-space:nowrap;font-size:23px;line-height:1.1;margin:0}header span{font-size:13px;text-align:right}
+#carte header{background:var(--ink);color:#fff;padding:9px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
+#carte h1{font-size:23px;line-height:1.1;margin:0}#event{flex:1;font-size:13px;text-align:right}
 #map{flex:1;background:#f0eee6;font-family:inherit}
 #panel{padding:10px 12px 12px;box-shadow:0 -2px 12px #0002;z-index:1000}
-#tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#tabs{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(62px,1fr);gap:6px;overflow-x:auto}
 #tabs button{min-height:52px;border-radius:12px;background:var(--c);color:#fff;font-weight:700;font-size:17px;line-height:1.1;padding:4px 2px}
 #tabs small{display:block;font-size:13px;font-weight:500}
 #tabs button{position:relative}
@@ -45,7 +48,7 @@ h1{white-space:nowrap;font-size:23px;line-height:1.1;margin:0}header span{font-s
 #open,#shut{flex:none;margin-top:9px;min-height:44px;padding:0 14px;border-radius:12px;background:var(--ink);color:#fff;font-weight:700;font-size:14px}
 #list{position:fixed;inset:0;background:#fff;z-index:2000;overflow:auto;padding:0 14px 24px}#list[hidden]{display:none}
 .top{position:sticky;top:0;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:0 0 10px;font-size:20px;z-index:1}
-#list p{margin:0 0 8px;color:var(--soft);font-size:14px}
+#list>p{margin:0 0 8px;color:var(--soft);font-size:14px}
 table{width:100%;border-collapse:collapse;font-size:14px}th{font-size:13px;text-align:left;padding:6px 4px;border-bottom:2px solid var(--ink)}
 th em{font-style:normal;color:#fff;background:var(--c);border-radius:6px;padding:2px 6px}
 td{padding:9px 4px;border-bottom:1px solid #dde3ea;vertical-align:top}td small{display:block;color:var(--soft);font-size:13px}tr[data-n]{cursor:pointer}td:first-child{font-weight:700}
@@ -74,239 +77,67 @@ td{padding:9px 4px;border-bottom:1px solid #dde3ea;vertical-align:top}td small{d
 .sf::before{display:none}
 .leaflet-bar a{width:44px!important;height:44px!important;line-height:44px!important;font-size:24px!important;color:var(--ink)!important}
 .leaflet-control-attribution{font-size:11px!important}
+#carte h1 a{color:inherit;text-decoration:none;display:flex;align-items:center;gap:8px;min-height:40px}
+#share{flex:none;width:44px;height:44px;border-radius:12px;background:#fff2;display:grid;place-items:center}
+svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.go{display:block;margin-top:10px;padding:10px;border-radius:10px;background:#e9edf3;color:var(--ink)!important;text-align:center;font-weight:700;text-decoration:none}
+#views{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#e9edf3;border-radius:12px;padding:4px;margin-bottom:12px}
+#views button{min-height:42px;border-radius:9px;background:none;font-size:14px}#views [aria-pressed=true]{background:#fff;font-weight:700;box-shadow:0 1px 4px #0002}
+article{margin:0 0 22px}h2{font-size:18px;line-height:1.2;margin:0 0 8px;color:var(--c)}
+dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin:0}dt{color:var(--soft);font-size:13px}dd{margin:0;font-weight:700;font-size:17px}
+/* accueil et création */
+.page{max-width:620px;margin:0 auto;padding:0 18px 40px}
+#hero{background:var(--ink);color:#fff;padding:calc(34px + env(safe-area-inset-top)) 18px 30px;overflow:hidden}
+#hero>div{max-width:584px;margin:auto}#hero svg{display:block;width:100%;height:auto;margin:0 0 22px}
+#hero h1{font-size:44px;line-height:1.05;margin:0 0 8px}#hero p{margin:0 0 22px;font-size:17px;color:#d5deed}
+.main{display:block;width:100%;min-height:56px;border-radius:14px;background:#fff;color:var(--ink);font-weight:700;font-size:17px;text-align:center;text-decoration:none;padding:15px}
+.main.dark{background:var(--ink);color:#fff}.main:disabled{opacity:.4;cursor:default}
+h3{font-size:17px;margin:26px 0 10px}
+.ev{display:flex;align-items:center;gap:6px;border-bottom:1px solid #dde3ea}
+.ev>a{flex:1;color:inherit;text-decoration:none;padding:14px 0}.ev b{display:block;font-size:18px}.ev small{display:block;color:var(--soft);font-size:14px}
+.ds{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}.ds em{font-style:normal;background:var(--c);color:#fff;border-radius:7px;padding:2px 8px;font-weight:700;font-size:13px}
+.ib{flex:none;width:44px;height:44px;border-radius:12px;background:none;display:grid;place-items:center;color:var(--soft)}
+label{display:block;font-size:14px;color:var(--soft);margin-top:14px}
+input{display:block;width:100%;min-height:48px;margin-top:4px;border:1.5px solid #c9d2de;border-radius:12px;padding:0 12px;font:500 16px Poppins,system-ui,sans-serif;color:var(--ink);background:#fff;appearance:none}
+input:focus{outline:none;border-color:var(--ink)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.bar{display:flex;align-items:center;gap:6px;padding:calc(10px + env(safe-area-inset-top)) 0 4px;margin-left:-10px}.bar h1{font-size:22px;margin:0}
+.add{display:block;border:2px dashed #9fb0c6;border-radius:14px;padding:20px 14px;text-align:center;color:var(--ink);font-weight:700;font-size:16px;cursor:pointer;margin:0}
+.add small{display:block;font-weight:500;color:var(--soft);font-size:14px}.add input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}.add:focus-within{border-color:var(--ink)}
+.co{border-left:6px solid var(--c);padding:2px 0 4px 14px;margin:18px 0}
+.co .hd{display:flex;align-items:center;gap:6px}.co .hd input{font-weight:700;margin:0}
+.sw{flex:none;width:44px;height:44px;border-radius:12px;background:var(--c)}
+.mt{display:flex;flex-wrap:wrap;gap:4px 16px;margin:10px 0 0;font-size:15px}.mt b{font-size:18px}
+.err{color:#b00020;margin:12px 0}.hint{color:var(--soft);font-size:14px;margin:14px 0}
+#toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:3000;background:var(--ink);color:#fff;border-radius:12px;padding:13px 16px;text-align:center;box-shadow:0 3px 14px #0005}
+#event{min-width:0}#event b,#event i{display:block;font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style></head><body>
-<header><h1>TraceTeam</h1><span id="event"></span></header>
+<main id="home" hidden>
+<div id="hero"><div><svg viewBox="0 0 584 190" aria-hidden="true" fill="none" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M160 112C210 60 250 20 330 26S440 78 500 58 560 20 600 12" stroke="#E4002B"/><path d="M160 112c60 4 96 50 160 46s90-60 150-48 70 40 130 38" stroke="#0B7BFF"/><path d="M160 112c44 40 70 86 130 90" stroke="#FF8A00"/><path d="M-20 150C40 150 60 112 160 112" stroke="#E4002B" stroke-dasharray="22 44" stroke-linecap="butt"/><path d="M-20 150C40 150 60 112 160 112" stroke="#0B7BFF" stroke-dasharray="22 44" stroke-dashoffset="-22" stroke-linecap="butt"/><path d="M-20 150C40 150 60 112 160 112" stroke="#FF8A00" stroke-dasharray="22 44" stroke-dashoffset="-44" stroke-linecap="butt"/><circle cx="160" cy="112" r="16" fill="#12233f" stroke="#fff" stroke-width="6"/></svg><h1>TraceTeam</h1><p>Tous les parcours d’un événement, sur une seule carte.</p><a class="main" href="#new">Créer un événement</a></div></div>
+<div class="page"><h3>Événements</h3><div id="evs"></div></div>
+</main>
+<main id="form" class="page" hidden>
+<div class="bar"><a class="ib" href="#" aria-label="Retour"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h1 id="ft">Nouvel événement</h1></div>
+<label>Nom de l’événement<input id="f-nom" autocomplete="off" maxlength="80"></label>
+<div class="two"><label>Lieu<input id="f-lieu" autocomplete="off" maxlength="60"></label><label>Date<input id="f-date" type="date"></label></div>
+<h3>Parcours</h3>
+<div id="cos"></div>
+<label class="add">Ajouter les GPX<small>Un ou plusieurs fichiers</small><input id="f-gpx" type="file" multiple></label>
+<p class="err" id="f-err" role="alert" hidden></p>
+<p class="hint">Distance, dénivelé, sections, séparations et collisions sont calculés automatiquement.</p>
+<button class="main dark" id="f-ok" disabled>Créer l’événement</button>
+</main>
+<div id="carte" hidden>
+<header><h1><a href="#" aria-label="Tous les événements"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>TraceTeam</a></h1><span id="event"></span><button id="share" aria-label="Partager l’événement"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg></button></header>
 <div id="map" aria-label="Carte des parcours"><div id="msg" role="status" hidden></div></div>
-<section id="list" hidden aria-label="Liste des intersections"><div class="top"><b>Intersections</b><button id="shut">Fermer</button></div><p>Kilomètre de passage de chaque course. Touche une ligne pour la voir sur la carte.</p><div id="rows"></div></section>
-<section id="panel"><div id="tabs" role="group" aria-label="Afficher ou masquer les parcours"></div><div id="low"><div id="info" aria-live="polite"></div><button id="open">Intersections</button></div><svg id="prof" hidden role="img" aria-label="Profil altimétrique"></svg></section>
+<section id="list" hidden aria-label="Détails"><div class="top"><b>Détails</b><button id="shut">Fermer</button></div>
+<div id="views" role="group" aria-label="Type de détail"><button data-v="parcours" aria-pressed="true">Parcours</button><button data-v="intersections" aria-pressed="false">Intersections</button><button data-v="sections" aria-pressed="false">Sections</button></div><div id="rows"></div></section>
+<section id="panel"><div id="tabs" role="group" aria-label="Afficher ou masquer les parcours"></div><div id="low"><div id="info" aria-live="polite"></div><button id="open">Détails</button></div><svg id="prof" hidden role="img" aria-label="Profil altimétrique"></svg></section>
+</div>
+<div id="toast" role="status" hidden></div>
 <script src="lib/leaflet.js"></script>
 <script src="lib/leaflet-rotate.js"></script>
-<script src="data.js"></script>
-<script src="net.js"></script>
-<script>
-{
-const $=i=>document.getElementById(i);
-// Le nom de l'outil est dans la page ; l'événement affiché vient de data.js
-$('event').append(EVENT.nom,document.createElement('br'),`${EVENT.lieu}, ${EVENT.date}`);document.title=`TraceTeam · ${EVENT.nom}`;
-const fr=n=>String(n).replace('.',',');
-const map=L.map('map',{center:[43.2215,5.546],zoom:13,rotate:true,rotateControl:false,touchRotate:false,shiftKeyRotate:false,zoomControl:false,minZoom:12.5,maxZoom:19,zoomSnap:.5,maxBounds:[[43.165,5.48],[43.275,5.612]],maxBoundsViscosity:.8});
-L.control.zoom({position:'topright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(map);
-L.control.scale({imperial:false}).addTo(map);
-map.attributionControl.setPrefix(false);
-// Fond de plan : images 1024 px affichées en 512, nommées niveau-x-y.
-// Le niveau 17 ne couvre que les abords des parcours ; le niveau 16 reste dessous.
-// Les images sont rangées par paquets JSON (webp en base64), chargés à la demande.
-const SHIFT={13:1,14:1,15:2,16:2,17:2},packs={};
-const load=k=>packs[k]??=fetch(`t/${k}.json`).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).catch(e=>{delete packs[k];throw e});
-const Tiles=L.GridLayer.extend({
-  createTile(c,done){const z=this._tileZoom-1,n=`${z+1}-${c.x}-${c.y}`,img=document.createElement('img');img.alt='';
-    if(!HI.has(n)){const d=document.createElement('div');setTimeout(()=>done(null,d));return d}
-    const s=SHIFT[z+1];load(`${z+1}-${c.x>>s}-${c.y>>s}`).then(p=>{img.onload=()=>{URL.revokeObjectURL(img.src);done(null,img)};
-      img.src=URL.createObjectURL(new Blob([Uint8Array.from(atob(p[n]),x=>x.charCodeAt(0))],{type:'image/webp'}))}).catch(e=>done(e,img));
-    return img}});
-const o={tileSize:512,minNativeZoom:13,keepBuffer:1};
-new Tiles({...o,maxZoom:19,maxNativeZoom:16,attribution:'Fond de carte : Plan IGN © IGN'}).addTo(map);
-new Tiles({...o,hi:true,minZoom:16.5,maxZoom:19,minNativeZoom:17,maxNativeZoom:17}).addTo(map);
-
-const line=(pane,ll,color,weight)=>L.polyline(ll,{pane,color,weight,interactive:false,smoothFactor:.2,renderer:pane.r}).addTo(map);
-const R=COURSES.map((c,i)=>{
-  const ll=c.p.map(p=>[p[0],p[1]]),dist=[0];
-  for(let j=1;j<ll.length;j++)dist.push(dist[j-1]+map.distance(ll[j-1],ll[j]));
-  const pane=map.createPane('c'+i,map.getPane('rotatePane')),apane=map.createPane('a'+i,map.getPane('norotatePane'));apane.style.zIndex=410+i;apane.style.pointerEvents='none';pane.style.zIndex=410+i;pane.style.pointerEvents='none';
-  const r=L.svg({pane:'c'+i,padding:1});
-  const mk=(color,weight)=>L.polyline(ll,{pane:'c'+i,renderer:r,color,weight,interactive:false,smoothFactor:.2}).addTo(map);
-  return{...c,ll,dist,len:dist.at(-1),pane,apane,casing:mk('#fff',9),top:mk(c.c,6)};
-});
-const at=(c,d)=>{d=Math.max(0,Math.min(c.len,d));let j=c.dist.findIndex(x=>x>=d);if(j<1)j=1;
-  const t=(d-c.dist[j-1])/((c.dist[j]-c.dist[j-1])||1),a=c.p[j-1],b=c.p[j],q=k=>a[k]+(b[k]-a[k])*t;
-  return{ll:[q(0),q(1)],e:q(2),a,b}};
-map.createPane('dots',map.getPane('rotatePane')).style.zIndex=500;
-// À plusieurs parcours : un seul trait par rue, avec les couleurs des courses en alternance
-const netPane=map.createPane('net',map.getPane('rotatePane'));netPane.style.zIndex=405;netPane.style.pointerEvents='none';
-const netArrows=map.createPane('neta',map.getPane('norotatePane'));netArrows.style.zIndex=410;netArrows.style.pointerEvents='none';
-const netR=L.svg({pane:'net',padding:1}),netL=L.layerGroup().addTo(map);
-NET.forEach(e=>{e.p=e.g.map(q=>[...q,0]);e.dist=[0];for(let j=1;j<e.g.length;j++)e.dist.push(e.dist[j-1]+map.distance(e.g[j-1],e.g[j]));e.len=e.dist.at(-1)});
-const shown=e=>R.filter((c,i)=>on.has(i)&&e.c[c.d]);
-function drawNet(){
-  netL.clearLayers();if(on.size<2)return;
-  const z=map.getZoom(),w=z<14?5:z<16?7:9,s=z<14?7:z<16?11:15,o={pane:'net',renderer:netR,interactive:false,smoothFactor:0};
-  const es=NET.map(e=>[e,shown(e)]).filter(x=>x[1].length);
-  es.forEach(([e])=>L.polyline(e.g,{...o,color:'#fff',weight:w+4}).addTo(netL));
-  es.forEach(([e,v])=>v.forEach((c,k)=>L.polyline(e.g,{...o,color:c.c,weight:w,...(v.length>1?{lineCap:'butt',dashArray:`${s+.5} ${s*(v.length-1)-.5}`,dashOffset:String(-k*s)}:{})}).addTo(netL)));
-}
-const marks=L.layerGroup().addTo(map),arrows=L.layerGroup().addTo(map);
-L.circleMarker([43.2133,5.5365],{radius:8,color:'#fff',weight:3,fillColor:'#12233f',fillOpacity:1,pane:'dots',renderer:L.svg({pane:'dots',padding:1})})
- .bindTooltip('DÉPART<br>ARRIVÉE',{permanent:true,direction:'bottom',className:'sf',offset:[0,12]}).addTo(map);
-// on = parcours affichés ; sel = l'indice du parcours quand un seul est affiché, sinon -1
-const on=new Set(R.map((_,i)=>i));
-let sel=-1,dot=null;
-
-function widths(){
-  const z=map.getZoom(),w=z<14?5:z<16?6:8,vis=[...on].sort();
-  R.forEach((c,i)=>{const off=0;
-    c.pane.style.display=sel===i?'':'none';
-    c.off=off;c.pane.style.transform=`translate(${off}px,${off}px)`;c.apane.style.display=c.pane.style.display;
-    c.casing.setStyle({weight:w+(sel<0?2:4)});c.top.setStyle({weight:w});});
-  drawNet();turned();
-}
-// Les chevrons et leur décalage suivent la rotation de la carte
-function turned(){const b=map.getBearing(),t=b*Math.PI/180,x=Math.cos(t)-Math.sin(t),y=Math.sin(t)+Math.cos(t);
-  map.getContainer().style.setProperty('--b',b+'deg');
-  R.forEach(c=>c.apane.style.transform=`translate(${c.off*x}px,${c.off*y}px)`)}
-const K=Math.cos(43.21*Math.PI/180);
-const splits=L.layerGroup().addTo(map);
-const kms=a=>a.map(k=>fr(k.toFixed(1))).join(' et '),col=d=>R.find(c=>c.d===d).c,idx=d=>R.findIndex(c=>c.d===d);
-// mouvements des courses affichées ; une intersection compte si ces courses y empruntent au moins 3 branches
-const moves=p=>p.m.map(m=>({...m,v:R.map(c=>c.d).filter(d=>m.c[d]&&on.has(idx(d)))})).filter(m=>m.v.length);
-const active=()=>INTER.map((p,n)=>({p,n:n+1,m:moves(p)})).filter(x=>x.m.length&&(sel>=0||new Set(x.m.flatMap(m=>[m.a,m.b])).size>2));
-const through=(x,d)=>x.m.flatMap(m=>m.v.includes(d)?m.c[d]:[]).sort((a,b)=>a-b);
-const card=x=>`<b>${x.n}. ${x.p.t}</b><p class="ty">${x.p.k}</p>`+x.m.map(m=>`<div class="pr"><span>${m.s[0].toUpperCase()+m.s.slice(1)}<small>en venant ${/^[eo]/.test(m.f)?'de l’':'du '}${m.f}</small></span><span>${m.v.map(d=>`<span class="kp"><em style="--c:${col(d)}">${d}</em>km ${kms(m.c[d])}</span>`).join('')}</span></div>`).join('');
-function drawSplits(){
-  splits.clearLayers();const z=map.getZoom(),sm=z<15;if(z<13.5)return;
-  active().forEach(x=>{const tag=sel>=0&&z>=16.5?`<b class="kt" style="--c:${R[sel].c}">km ${kms(through(x,R[sel].d))}</b>`:'';
-    L.marker(x.p.ll,{title:'Intersection '+x.n,alt:'Intersection '+x.n,zIndexOffset:500,icon:L.divIcon({className:'sp'+(sm?' s':''),iconSize:sm?[26,26]:[40,40],html:`<i>${sm?'':x.n}</i>${tag}`})})
-     .bindPopup(card(x),{autoPanPadding:[20,20],maxHeight:300,minWidth:220}).addTo(splits)});
-}
-function list(){
-  const a=active(),cs=R.filter((_,i)=>on.has(i));
-  $('rows').innerHTML=a.length?`<table><thead><tr><th>N°</th><th>Lieu</th>${cs.map(c=>`<th><em style="--c:${c.c}">${c.d}</em></th>`).join('')}</tr></thead><tbody>${a.map(x=>`<tr data-n="${x.n}" tabindex="0"><td>${x.n}</td><td>${x.p.t}<small>${x.p.k}</small></td>${cs.map(c=>`<td>${through(x,c.d).map(k=>fr(k.toFixed(1))).join('<br>')||'–'}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p>Affiche au moins un parcours.</p>';
-}
-function go(n){$('list').hidden=true;if(follow){follow=false;paint()}map.setView(INTER[n-1].ll,17,{animate:false});
-  splits.eachLayer(l=>l.options.title==='Intersection '+n&&l.openPopup())}
-function decorate(){
-  arrows.clearLayers();marks.clearLayers();
-  const z=map.getZoom(),view=map.getBounds().pad(.2),mpp=40075016*K/(256*2**z),s=z<14?7:z<16?8:10;
-  // Sens de course : petits chevrons blancs dans l'épaisseur du trait, un peu décalés d'une course à l'autre
-  R.forEach((c,i)=>{if(sel!==i)return;
-    const gap=60*mpp;
-    for(let d=gap*(.5+(sel<0?i*.22:0)),miss=0;d<c.len-6*mpp;d+=miss?4*mpp:gap){miss=0;const p=at(c,d);if(!view.contains(p.ll))continue;
-      const u=at(c,d-8*mpp).ll,v=at(c,d+8*mpp).ll,y=v[0]-u[0],x=(v[1]-u[1])*K;
-      if(Math.hypot(x,y)*111195<15.5*mpp){miss=1;continue} // virage : on avance jusqu'à une portion droite
-      const ang=Math.atan2(-y,x)*180/Math.PI;
-      L.marker(p.ll,{pane:'a'+i,interactive:false,keyboard:false,zIndexOffset:9000,icon:L.divIcon({className:'ar',iconSize:[s,s],html:`<svg width="${s}" height="${s}" viewBox="0 0 10 10" style="transform:rotate(calc(${ang}deg + var(--b,0deg)))"><path d="M3.2 1.8 6.8 5 3.2 8.2" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`})}).addTo(arrows)}});
-  if(sel<0){
-    // double sens : les chevrons alternent
-    NET.forEach(e=>{const v=shown(e);if(!v.length||e.len<22*mpp)return;const dir=v.reduce((a,c)=>a|e.c[c.d],0),gap=70*mpp;let n=0;
-      for(let d=Math.min(gap/2,e.len/2),miss=0;d<e.len-6*mpp;d+=miss?4*mpp:gap){miss=0;
-        const p=at(e,d),u=at(e,d-8*mpp).ll,q=at(e,d+8*mpp).ll,y=q[0]-u[0],x=(q[1]-u[1])*K;
-        if(Math.hypot(x,y)*111195<14*mpp&&e.len>40*mpp){miss=1;continue}
-        const back=dir===2||dir===3&&n%2,ang=Math.atan2(-y,x)*180/Math.PI+(back?180:0);n++;
-        if(!view.contains(p.ll))continue;
-        L.marker(p.ll,{pane:'neta',interactive:false,keyboard:false,zIndexOffset:9000,icon:L.divIcon({className:'ar',iconSize:[s+1,s+1],html:`<svg width="${s+1}" height="${s+1}" viewBox="0 0 10 10" style="transform:rotate(calc(${ang}deg + var(--b,0deg)))"><path d="M3.2 1.8 6.8 5 3.2 8.2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`})}).addTo(arrows)}});
-    return}
-  const c=R[sel],step=z<13.5?2:1;
-  for(let k=step;k*1000<c.len;k+=step){const p=at(c,k*1000);if(!view.contains(p.ll))continue;
-    // un kilomètre qui tombe sur un rond de séparation est décalé au-dessus
-    const q=map.latLngToContainerPoint(p.ll),hit=INTER.some(s=>s.m.some(m=>m.c[c.d])&&map.latLngToContainerPoint(s.ll).distanceTo(q)<24);
-    L.marker(p.ll,{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,hit?37:13],html:`<div class="km" style="--c:${c.c}">${k}</div>`})}).addTo(marks)}
-}
-const resume=c=>`<b style="color:${c.c}">${c.n}</b><p>Départ ${c.h} · ${c.dp} m D+ · ${c.r.includes('et')?'Ravitos':'Ravito'} ${c.r}</p>`;
-function profile(){
-  const s=$('prof');s.toggleAttribute('hidden',sel<0);if(sel<0)return;
-  const c=R[sel],W=s.clientWidth,H=74,max=Math.max(...c.p.map(p=>p[2]))*1.08,X=d=>d/c.len*W,Y=e=>H-16-e/max*(H-20);
-  const pts=c.p.map((p,i)=>`${X(c.dist[i]).toFixed(1)},${Y(p[2]).toFixed(1)}`).join(' ');
-  const st=c.len>12000?5:2;let t='';for(let k=st;k*1000<c.len-600;k+=st)t+=`<text x="${X(k*1000)}" y="${H-2}" font-size="13" text-anchor="middle" fill="#51607a">${k} km</text>`;
-  s.setAttribute('viewBox',`0 0 ${W} ${H}`);
-  s.innerHTML=`<polygon points="0,${H-16} ${pts} ${W},${H-16}" fill="${c.c}" opacity=".25"/><polyline points="${pts}" fill="none" stroke="${c.c}" stroke-width="2"/>${t}<line id="cur" y1="0" y2="${H-16}" stroke="#12233f" stroke-width="2" visibility="hidden"/>`;
-}
-function scrub(e){
-  if(sel<0)return;const c=R[sel],b=$('prof').getBoundingClientRect(),d=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))*c.len,p=at(c,d);
-  const l=$('cur'),x=d/c.len*b.width;l.setAttribute('x1',x);l.setAttribute('x2',x);l.setAttribute('visibility','visible');
-  if(!dot)dot=L.circleMarker(p.ll,{radius:10,color:'#12233f',weight:4,fillColor:'#fff',fillOpacity:1,pane:'dots',interactive:false,renderer:L.svg({pane:'dots',padding:1})}).addTo(map);
-  dot.setLatLng(p.ll);if(!map.getBounds().pad(-.08).contains(p.ll))map.panTo(p.ll,{animate:false});
-  $('info').innerHTML=`<b style="color:${c.c}">Km ${fr((d/1000).toFixed(1))}</b><p>Altitude ${Math.round(p.e)} m</p>`;
-}
-$('prof').addEventListener('pointerdown',e=>{try{$('prof').setPointerCapture(e.pointerId)}catch{}scrub(e)});
-$('prof').addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)scrub(e)});
-function update(){
-  sel=on.size===1?[...on][0]:-1;if(dot){dot.remove();dot=null}
-  const all=on.size===R.length;
-  $('all').innerHTML=on.size?'Tout<small>masquer</small>':'Tout<small>afficher</small>';
-  R.forEach((c,i)=>$('p'+i).setAttribute('aria-pressed',on.has(i)));
-  $('info').innerHTML=sel>=0?resume(R[sel]):!on.size?'<b>Aucun parcours affiché</b><p>Touche une distance pour l’afficher.</p>':
-    `<b>${all?'Les 4 parcours':R.filter((_,i)=>on.has(i)).map(c=>c.n).join(', ')}</b><p>Zoome et touche un numéro pour voir qui va où.</p>`;
-  map.closePopup();profile();map.invalidateSize({animate:false,pan:false});widths();decorate();drawSplits();
-}
-const tick='<svg class="tk" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M4.6 8.2 7 10.6 11.4 5.8"/></svg>';
-$('tabs').innerHTML='<button id="all" style="--c:#12233f"></button>'+R.map((c,i)=>`<button id="p${i}" style="--c:${c.c}" aria-label="${c.n}, ${c.d} km">${tick}<span>${c.d}<small>km</small></span></button>`).join('');
-$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.id==='all'){if(on.size)on.clear();else R.forEach((_,i)=>on.add(i))}
-  else{const i=+b.id.slice(1);on.has(i)?on.delete(i):on.add(i)}
-  update()});
-map.on('zoomend',()=>{widths();drawSplits()});map.on('moveend',decorate);
-addEventListener('resize',()=>{map.invalidateSize();profile()});
-map.setView([43.2215,5.546],13,{animate:false});
-update();
-map.fitBounds(L.latLngBounds(R.flatMap(c=>c.ll)),{padding:[22,22],animate:false});
-// Position en direct : reste dans le téléphone, rien n'est envoyé.
-// Trois états : éteint, suivi (carte centrée), allumé sans suivi (après un déplacement de la carte à la main).
-let watch=null,follow=false,me=null,halo=null,tmr=0,lock=null,last=null,out=null;
-const gpsBox=L.control({position:'bottomright'});
-gpsBox.onAdd=()=>{const n=L.DomUtil.create('div'),k=L.DomUtil.create('button','',n),b=L.DomUtil.create('button','',n);n.id='nav';
-  k.id='cap';k.setAttribute('aria-label','Orienter la carte dans ma direction');k.setAttribute('aria-pressed','false');
-  k.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 2 16 12H8z" fill="#e4002b"/><path class="s" d="M12 22 8 12h8z" fill="#12233f"/></svg>';k.onclick=orient;
-  b.id='gps';b.setAttribute('aria-label','Ma position');b.setAttribute('aria-pressed','false');
-  b.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
-  L.DomEvent.disableClickPropagation(n);b.onclick=()=>!watch?start():follow?stop():(follow=true,centre(),paint());return n};
-gpsBox.addTo(map);
-const say=(t,ms=6000)=>{clearTimeout(tmr);$('msg').textContent=t;$('msg').hidden=!t;if(t&&ms)tmr=setTimeout(()=>$('msg').hidden=true,ms)};
-// Orientation : le sens du déplacement (GPS) quand on avance, sinon la boussole du téléphone.
-let turn=false,head=null,gpsAt=0,listening=false,drawn=0,settle=0;
-const gap=(a,b)=>((a-b+540)%360)-180;
-function heading(h,soft){
-  head=head===null?h:(head+gap(h,head)*soft+360)%360;
-  const now=performance.now();if(now-drawn<80)return;drawn=now;
-  map.getContainer().style.setProperty('--h',head+'deg');const c=$('cone');if(c)c.hidden=false;
-  if(turn&&follow&&Math.abs(gap(-head,map.getBearing()))>2)aim(-head);
-}
-function aim(b){map.setBearing((b+360)%360);turned();clearTimeout(settle);settle=setTimeout(decorate,300)}
-function compass(e){
-  let h=Number.isFinite(e.webkitCompassHeading)?e.webkitCompassHeading:e.absolute&&e.alpha!==null?360-e.alpha:null;
-  if(h===null||Date.now()-gpsAt<4000)return;
-  heading((h+(screen.orientation?.angle??self.orientation??0)+360)%360,.25);
-}
-async function listen(){
-  if(listening)return true;
-  const D=self.DeviceOrientationEvent;if(!D)return false;
-  if(D.requestPermission){try{if(await D.requestPermission()!=='granted')return false}catch{return false}}
-  addEventListener('deviceorientationabsolute',compass);addEventListener('deviceorientation',compass);return listening=true;
-}
-async function orient(){
-  if(turn){turn=false;aim(0);paint();return}
-  turn=true;const ok=listen(); // la demande d'accès à la boussole doit partir directement du toucher
-  if(!watch)start();else{follow=true;centre()}
-  paint();
-  if(!await ok)say('Boussole non autorisée : la carte tournera seulement quand tu avances.',7000);
-  if(head!==null&&turn)aim(-head);
-}
-const paint=()=>{$('cap').setAttribute('aria-pressed',turn);$('gps').setAttribute('aria-pressed',follow);$('gps').classList.toggle('off',!!watch&&!follow)};
-const inside=ll=>map.options.maxBounds&&L.latLngBounds(map.options.maxBounds).contains(ll);
-function centre(){if(last&&inside(last))map.setView(last,Math.max(map.getZoom(),16),{animate:false})}
-async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
-function start(){
-  if(!navigator.geolocation)return say('Ce navigateur ne donne pas la position.');
-  follow=true;say('Recherche du GPS…',0);
-  watch=navigator.geolocation.watchPosition(p=>{
-    const first=!last;last=[p.coords.latitude,p.coords.longitude];
-    if(p.coords.speed>1&&Number.isFinite(p.coords.heading)){gpsAt=Date.now();heading(p.coords.heading,.6)}const a=p.coords.accuracy;
-    if(!me){me=L.marker(last,{interactive:false,keyboard:false,zIndexOffset:20000,icon:L.divIcon({className:'',iconSize:[20,20],html:'<div class="me"><div id="cone" hidden></div></div>'})}).addTo(map);
-      halo=L.circle(last,{radius:a,color:'#1473e6',weight:1,fillOpacity:.12,interactive:false}).addTo(map)}
-    me.setLatLng(last);halo.setLatLng(last).setRadius(a);
-    const was=out;out=!inside(last);
-    if(out){if(was!==true)say('Tu es en dehors de la carte : ton point apparaîtra en arrivant à '+EVENT.lieu+'.',9000)}
-    else{if(was!==false&&follow)centre();else if(follow)map.panTo(last,{animate:false});
-      if(a>50)say(`Position approximative (± ${Math.round(a)} m)`,4000);else if(first||was||/GPS|Signal/.test($('msg').textContent))say('')}
-  },e=>{if(e.code===1){stop();say('Position refusée. Autorise la localisation pour ce site dans les réglages du navigateur, puis réessaie.',12000)}
-    else say('Signal GPS perdu, nouvelle recherche…',0)},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
-  awake();paint();
-}
-function stop(){navigator.geolocation.clearWatch(watch);watch=null;follow=false;last=out=head=null;if(turn){turn=false;aim(0)}me?.remove();halo?.remove();me=halo=null;lock?.release?.();lock=null;say('');paint()}
-map.on('dragstart',()=>{if(follow){follow=false;paint()}});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&watch)awake()});
-$('open').onclick=()=>{list();$('list').hidden=false};$('shut').onclick=()=>$('list').hidden=true;
-$('rows').addEventListener('click',e=>{const t=e.target.closest('tr[data-n]');if(t)go(+t.dataset.n)});
-$('rows').addEventListener('keydown',e=>{const t=e.target.closest('tr[data-n]');if(t&&e.key==='Enter')go(+t.dataset.n)});
-self.__go=go;self.__map=map;self.__heading=h=>{drawn=0;heading(h,1)};
-}
-</script>
+<script src="geo.js"></script>
+<script src="map.js"></script>
+<script src="app.js"></script>
 </body></html>

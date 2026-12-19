@@ -1,0 +1,245 @@
+// Carte d'un événement. EV = {nom, lieu, date, cs:[parcours], NET, INTER, tiles}
+// Fond de plan : IGN en France, OpenStreetMap ailleurs
+const FR=[[51.1,2.4],[50.2,4.2],[49.5,6.2],[49,8.2],[47.5,7.6],[46.4,6.1],[45.9,7.1],[44.2,7.1],[43.7,7.6],[43,6.4],[42.4,3.2],[42.4,1.5],[42.9,-.6],[43.4,-1.8],[46,-1.8],[47.6,-4.8],[48.8,-4.9],[48.9,-2.2],[49.8,-2],[50.1,1.3]],DOM=[[41.3,8.4,43.1,9.7],[-21.5,55.1,-20.8,55.9],[15.8,-61.9,16.6,-60.9],[14.3,-61.3,15,-60.7],[2,-54.7,5.9,-51.5],[-13.1,44.9,-12.6,45.4]];
+function inFrance({lat,lng}){
+  if(DOM.some(b=>lat>b[0]&&lng>b[1]&&lat<b[2]&&lng<b[3]))return true;
+  let ok=false;for(let i=0,j=FR.length-1;i<FR.length;j=i++){const[a,b]=FR[i],[c,d]=FR[j];if(a>lat!==c>lat&&lng<(d-b)*(lat-a)/(c-a)+b)ok=!ok}return ok}
+function basemap(map,c){
+  inFrance(c)?L.tileLayer('https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',{maxZoom:19,attribution:'Fond de carte : Plan IGN © IGN'}).addTo(map)
+  :L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© les contributeurs d’OpenStreetMap'}).addTo(map)}
+function openMap(EV){
+const COURSES=EV.cs,NET=EV.NET,INTER=EV.INTER,lat0=COURSES[0].p[0][0];
+$('event').innerHTML=`<b>${esc(EV.nom)}</b><i>${esc([EV.lieu,jour(EV.date,'short')].filter(Boolean).join(', '))}</i>`;document.title=`${EV.nom} · TraceTeam`;
+const full=L.latLngBounds(COURSES.flatMap(c=>c.p.map(p=>[p[0],p[1]])));
+const map=L.map('map',{center:full.getCenter(),zoom:13,rotate:true,rotateControl:false,touchRotate:false,shiftKeyRotate:false,zoomControl:false,minZoom:EV.tiles?12.5:5,maxZoom:19,zoomSnap:EV.tiles?.5:1,maxBounds:EV.tiles?[[43.165,5.48],[43.275,5.612]]:full.pad(1.5),maxBoundsViscosity:.8});
+L.control.zoom({position:'topright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(map);
+L.control.scale({imperial:false}).addTo(map);
+map.attributionControl.setPrefix(false);
+if(EV.tiles){
+// Fond de plan : images 1024 px affichées en 512, nommées niveau-x-y.
+// Le niveau 17 ne couvre que les abords des parcours ; le niveau 16 reste dessous.
+// Les images sont rangées par paquets JSON (webp en base64), chargés à la demande.
+const SHIFT={13:1,14:1,15:2,16:2,17:2},packs={};
+const load=k=>packs[k]??=fetch(`t/${k}.json`).then(r=>{if(!r.ok)throw Error(r.status);return r.json()}).catch(e=>{delete packs[k];throw e});
+const Tiles=L.GridLayer.extend({
+  createTile(c,done){const z=this._tileZoom-1,n=`${z+1}-${c.x}-${c.y}`,img=document.createElement('img');img.alt='';
+    if(!EV.tiles.has(n)){const d=document.createElement('div');setTimeout(()=>done(null,d));return d}
+    const s=SHIFT[z+1];load(`${z+1}-${c.x>>s}-${c.y>>s}`).then(p=>{img.onload=()=>{URL.revokeObjectURL(img.src);done(null,img)};
+      img.src=URL.createObjectURL(new Blob([Uint8Array.from(atob(p[n]),x=>x.charCodeAt(0))],{type:'image/webp'}))}).catch(e=>done(e,img));
+    return img}});
+const o={tileSize:512,minNativeZoom:13,keepBuffer:1};
+new Tiles({...o,maxZoom:19,maxNativeZoom:16,attribution:'Fond de carte : Plan IGN © IGN'}).addTo(map);
+new Tiles({...o,hi:true,minZoom:16.5,maxZoom:19,minNativeZoom:17,maxNativeZoom:17}).addTo(map);
+}else basemap(map,full.getCenter());
+const R=COURSES.map((c,i)=>{
+  const ll=c.p.map(p=>[p[0],p[1]]),dist=[0];
+  for(let j=1;j<ll.length;j++)dist.push(dist[j-1]+map.distance(ll[j-1],ll[j]));
+  const pane=map.createPane('c'+i,map.getPane('rotatePane')),apane=map.createPane('a'+i,map.getPane('norotatePane'));apane.style.zIndex=410+i;apane.style.pointerEvents='none';pane.style.zIndex=410+i;pane.style.pointerEvents='none';
+  const r=L.svg({pane:'c'+i,padding:1});
+  const mk=(color,weight)=>L.polyline(ll,{pane:'c'+i,renderer:r,color,weight,interactive:false,smoothFactor:.2}).addTo(map);
+  return{...c,n:esc(c.n),h:esc(c.h||''),r:esc(c.r||''),ll,dist,len:dist.at(-1),tot:c.len||dist.at(-1),pane,apane,casing:mk('#fff',9),top:mk(c.c,6)};
+});
+const at=(c,d)=>{d=Math.max(0,Math.min(c.len,d));let j=c.dist.findIndex(x=>x>=d);if(j<1)j=1;
+  const t=(d-c.dist[j-1])/((c.dist[j]-c.dist[j-1])||1),a=c.p[j-1],b=c.p[j],q=k=>a[k]+(b[k]-a[k])*t;
+  return{ll:[q(0),q(1)],e:q(2),a,b}};
+map.createPane('dots',map.getPane('rotatePane')).style.zIndex=500;
+// À plusieurs parcours : un seul trait par rue, avec les couleurs des courses en alternance
+const netPane=map.createPane('net',map.getPane('rotatePane'));netPane.style.zIndex=405;netPane.style.pointerEvents='none';
+const netArrows=map.createPane('neta',map.getPane('norotatePane'));netArrows.style.zIndex=410;netArrows.style.pointerEvents='none';
+const netR=L.svg({pane:'net',padding:1}),netL=L.layerGroup().addTo(map);
+NET.forEach(e=>{e.p=e.g.map(q=>[...q,0]);e.dist=[0];for(let j=1;j<e.g.length;j++)e.dist.push(e.dist[j-1]+map.distance(e.g[j-1],e.g[j]));e.len=e.dist.at(-1)});
+const shown=e=>R.filter((c,i)=>on.has(i)&&e.c[c.d]);
+function drawNet(){
+  netL.clearLayers();if(on.size<2)return;
+  const z=map.getZoom(),w=z<14?5:z<16?7:9,s=z<14?7:z<16?11:15,o={pane:'net',renderer:netR,interactive:false,smoothFactor:0};
+  const es=NET.map(e=>[e,shown(e)]).filter(x=>x[1].length);
+  es.forEach(([e])=>L.polyline(e.g,{...o,color:'#fff',weight:w+4}).addTo(netL));
+  es.forEach(([e,v])=>v.forEach((c,k)=>L.polyline(e.g,{...o,color:c.c,weight:w,...(v.length>1?{lineCap:'butt',dashArray:`${s+.5} ${s*(v.length-1)-.5}`,dashOffset:String(-k*s)}:{})}).addTo(netL)));
+}
+const marks=L.layerGroup().addTo(map),arrows=L.layerGroup().addTo(map);
+// Départs et arrivées, regroupés quand ils sont au même endroit
+const poles=[];
+R.forEach(c=>[[c.ll[0],'s'],[c.ll.at(-1),'e']].forEach(([q,t])=>{let o=poles.find(o=>map.distance(o.q,q)<150);o||poles.push(o={q,s:0,e:0});o[t]=1}));
+poles.forEach(o=>L.circleMarker(o.q,{radius:8,color:'#fff',weight:3,fillColor:'#12233f',fillOpacity:1,pane:'dots',renderer:L.svg({pane:'dots',padding:1})})
+ .bindTooltip([o.s&&'DÉPART',o.e&&'ARRIVÉE'].filter(Boolean).join('<br>'),{permanent:true,direction:'bottom',className:'sf',offset:[0,12]}).addTo(map));
+// on = parcours affichés ; sel = l'indice du parcours quand un seul est affiché, sinon -1
+const on=new Set(R.map((_,i)=>i));
+let sel=-1,dot=null;
+
+function widths(){
+  const z=map.getZoom(),w=z<14?5:z<16?6:8,vis=[...on].sort();
+  R.forEach((c,i)=>{const off=0;
+    c.pane.style.display=sel===i?'':'none';
+    c.off=off;c.pane.style.transform=`translate(${off}px,${off}px)`;c.apane.style.display=c.pane.style.display;
+    c.casing.setStyle({weight:w+(sel<0?2:4)});c.top.setStyle({weight:w});});
+  drawNet();turned();
+}
+// Les chevrons et leur décalage suivent la rotation de la carte
+function turned(){const b=map.getBearing(),t=b*Math.PI/180,x=Math.cos(t)-Math.sin(t),y=Math.sin(t)+Math.cos(t);
+  map.getContainer().style.setProperty('--b',b+'deg');
+  R.forEach(c=>c.apane.style.transform=`translate(${c.off*x}px,${c.off*y}px)`)}
+const K=Math.cos(lat0*Math.PI/180);
+const splits=L.layerGroup().addTo(map);
+const lab=d=>R.find(c=>c.d===d).lab,kms=a=>a.map(k=>fr(k.toFixed(1))).join(' et '),col=d=>R.find(c=>c.d===d).c,idx=d=>R.findIndex(c=>c.d===d);
+// mouvements des courses affichées ; une intersection compte si ces courses y empruntent au moins 3 branches
+const moves=p=>p.m.map(m=>({...m,v:R.map(c=>c.d).filter(d=>m.c[d]&&on.has(idx(d)))})).filter(m=>m.v.length);
+const active=()=>INTER.map((p,n)=>({p,n:n+1,m:moves(p)})).filter(x=>x.m.length&&(sel>=0||new Set(x.m.flatMap(m=>[m.a,m.b])).size>2));
+const through=(x,d)=>x.m.flatMap(m=>m.v.includes(d)?m.c[d]:[]).sort((a,b)=>a-b);
+const card=x=>`<b>${x.p.t?x.n+'. '+x.p.t:'Intersection '+x.n}</b><p class="ty">${x.p.k}</p>`+x.m.map(m=>`<div class="pr"><span>${m.s[0].toUpperCase()+m.s.slice(1)}<small>en venant ${/^[eo]/.test(m.f)?'de l’':'du '}${m.f}</small></span><span>${m.v.map(d=>`<span class="kp"><em style="--c:${col(d)}">${lab(d)}</em>km ${kms(m.c[d])}</span>`).join('')}</span></div>`).join('')+`<a class="go" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${x.p.ll.join(',')}">Y aller</a>`;
+function drawSplits(){
+  splits.clearLayers();const z=map.getZoom(),sm=z<15;if(z<(EV.tiles?13.5:13))return;
+  active().forEach(x=>{const tag=sel>=0&&z>=16.5?`<b class="kt" style="--c:${R[sel].c}">km ${kms(through(x,R[sel].d))}</b>`:'';
+    L.marker(x.p.ll,{title:'Intersection '+x.n,alt:'Intersection '+x.n,zIndexOffset:500,icon:L.divIcon({className:'sp'+(sm?' s':''),iconSize:sm?[26,26]:[40,40],html:`<i>${sm?'':x.n}</i>${tag}`})})
+     .bindPopup(card(x),{autoPanPadding:[20,20],maxHeight:300,minWidth:220}).addTo(splits)});
+}
+function list(){
+  if(tab==='parcours')return $('rows').innerHTML=fiche();if(tab==='sections')return $('rows').innerHTML=troncons();
+  const a=active(),cs=R.filter((_,i)=>on.has(i));
+  $('rows').innerHTML=a.length?`<table><thead><tr><th>N°</th><th>${INTER.some(x=>x.t)?'Lieu':'Type'}</th>${cs.map(c=>`<th><em style="--c:${c.c}">${c.lab}</em></th>`).join('')}</tr></thead><tbody>${a.map(x=>`<tr data-n="${x.n}" tabindex="0"><td>${x.n}</td><td>${x.p.t?`${x.p.t}<small>${x.p.k}</small>`:x.p.k}</td>${cs.map(c=>`<td>${through(x,c.d).map(k=>fr(k.toFixed(1))).join('<br>')||'–'}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p>Aucune intersection entre les parcours affichés.</p>';
+}
+const m0=v=>v==null?'–':v+' m',k1=v=>fr((v/1000).toFixed(1))+' km';
+// Chiffres clés de chaque parcours affiché
+const fiche=()=>R.filter((_,i)=>on.has(i)).map(c=>{const t=[['Distance',k1(c.tot)],['Dénivelé +',m0(c.up)],['Dénivelé −',m0(c.dn)],['Altitude',c.hi==null?'–':`${c.lo} à ${c.hi} m`],c.h&&['Départ',c.h],c.r&&['Ravitos',c.r],R.length>1&&c.sh!=null&&['Tronc commun',Math.round(c.sh*100)+' %']].filter(Boolean);
+  return`<article style="--c:${c.c}"><h2>${c.n}</h2><dl>${t.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></article>`}).join('')||'<p>Affiche au moins un parcours.</p>';
+// D'une intersection à la suivante
+const troncons=()=>{const ok=new Set(active().map(x=>x.n-1));return R.filter((_,i)=>on.has(i)).map(c=>`<article style="--c:${c.c}"><h2>${c.n}</h2><table><thead><tr><th>Section</th><th>Km</th><th>Longueur</th><th>D+</th><th>D−</th></tr></thead><tbody>${GEO.sections(c,c.d,INTER,NET,ok).map(s=>`<tr><td>${s.from} → ${s.to}</td><td>${fr((s.a/1000).toFixed(1))}</td><td>${s.len<1000?Math.round(s.len/10)*10+' m':k1(s.len)}</td><td>${c.hi==null?'–':s.up}</td><td>${c.hi==null?'–':s.dn}</td></tr>`).join('')}</tbody></table></article>`).join('')||'<p>Affiche au moins un parcours.</p>'};
+let tab='parcours';
+$('views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.v;[...$('views').children].forEach(x=>x.setAttribute('aria-pressed',x===b));list();$('list').scrollTop=0});
+function go(n){$('list').hidden=true;if(follow){follow=false;paint()}map.setView(INTER[n-1].ll,17,{animate:false});
+  splits.eachLayer(l=>l.options.title==='Intersection '+n&&l.openPopup())}
+function decorate(){
+  arrows.clearLayers();marks.clearLayers();
+  const z=map.getZoom(),view=map.getBounds().pad(.2),mpp=40075016*K/(256*2**z),s=z<14?7:z<16?8:10;
+  // Sens de course : petits chevrons blancs dans l'épaisseur du trait, un peu décalés d'une course à l'autre
+  R.forEach((c,i)=>{if(sel!==i)return;
+    const gap=60*mpp;
+    for(let d=gap*(.5+(sel<0?i*.22:0)),miss=0;d<c.len-6*mpp;d+=miss?4*mpp:gap){miss=0;const p=at(c,d);if(!view.contains(p.ll))continue;
+      const u=at(c,d-8*mpp).ll,v=at(c,d+8*mpp).ll,y=v[0]-u[0],x=(v[1]-u[1])*K;
+      if(Math.hypot(x,y)*111195<15.5*mpp){miss=1;continue} // virage : on avance jusqu'à une portion droite
+      const ang=Math.atan2(-y,x)*180/Math.PI;
+      L.marker(p.ll,{pane:'a'+i,interactive:false,keyboard:false,zIndexOffset:9000,icon:L.divIcon({className:'ar',iconSize:[s,s],html:`<svg width="${s}" height="${s}" viewBox="0 0 10 10" style="transform:rotate(calc(${ang}deg + var(--b,0deg)))"><path d="M3.2 1.8 6.8 5 3.2 8.2" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`})}).addTo(arrows)}});
+  if(sel<0){
+    // double sens : les chevrons alternent
+    NET.forEach(e=>{const v=shown(e);if(!v.length||e.len<22*mpp)return;const dir=v.reduce((a,c)=>a|e.c[c.d],0),gap=70*mpp;let n=0;
+      for(let d=Math.min(gap/2,e.len/2),miss=0;d<e.len-6*mpp;d+=miss?4*mpp:gap){miss=0;
+        const p=at(e,d),u=at(e,d-8*mpp).ll,q=at(e,d+8*mpp).ll,y=q[0]-u[0],x=(q[1]-u[1])*K;
+        if(Math.hypot(x,y)*111195<14*mpp&&e.len>40*mpp){miss=1;continue}
+        const back=dir===2||dir===3&&n%2,ang=Math.atan2(-y,x)*180/Math.PI+(back?180:0);n++;
+        if(!view.contains(p.ll))continue;
+        L.marker(p.ll,{pane:'neta',interactive:false,keyboard:false,zIndexOffset:9000,icon:L.divIcon({className:'ar',iconSize:[s+1,s+1],html:`<svg width="${s+1}" height="${s+1}" viewBox="0 0 10 10" style="transform:rotate(calc(${ang}deg + var(--b,0deg)))"><path d="M3.2 1.8 6.8 5 3.2 8.2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`})}).addTo(arrows)}});
+    return}
+  const c=R[sel],step=z<13.5?2:1;
+  for(let k=step;k*1000<c.len;k+=step){const p=at(c,k*1000);if(!view.contains(p.ll))continue;
+    // un kilomètre qui tombe sur un rond de séparation est décalé au-dessus
+    const q=map.latLngToContainerPoint(p.ll),hit=INTER.some(s=>s.m.some(m=>m.c[c.d])&&map.latLngToContainerPoint(s.ll).distanceTo(q)<24);
+    L.marker(p.ll,{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,hit?37:13],html:`<div class="km" style="--c:${c.c}">${k}</div>`})}).addTo(marks)}
+}
+const resume=c=>`<b style="color:${c.c}">${c.n}</b><p>${[k1(c.tot),c.up!=null&&c.up+' m D+',c.h&&'Départ '+c.h,c.r&&'Ravito '+c.r].filter(Boolean).join(' · ')}</p>`;
+function profile(){
+  const s=$('prof');s.toggleAttribute('hidden',sel<0||R[sel].hi==null);if(sel<0||R[sel].hi==null)return;
+  const c=R[sel],W=s.clientWidth,H=74,lo=c.lo>300?c.lo-(c.hi-c.lo)*.15:0,max=(c.hi-lo)*1.08||1,X=d=>d/c.len*W,Y=e=>H-16-(e-lo)/max*(H-20);
+  const pts=c.p.map((p,i)=>`${X(c.dist[i]).toFixed(1)},${Y(p[2]).toFixed(1)}`).join(' ');
+  const st=[1,2,5,10,20,50].find(s=>c.len/s/1000<6)||100;let t='';for(let k=st;k*1000<c.len-600;k+=st)t+=`<text x="${X(k*1000)}" y="${H-2}" font-size="13" text-anchor="middle" fill="#51607a">${k} km</text>`;
+  s.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  s.innerHTML=`<polygon points="0,${H-16} ${pts} ${W},${H-16}" fill="${c.c}" opacity=".25"/><polyline points="${pts}" fill="none" stroke="${c.c}" stroke-width="2"/>${t}<line id="cur" y1="0" y2="${H-16}" stroke="#12233f" stroke-width="2" visibility="hidden"/>`;
+}
+function scrub(e){
+  if(sel<0)return;const c=R[sel],b=$('prof').getBoundingClientRect(),d=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))*c.len,p=at(c,d);
+  const l=$('cur'),x=d/c.len*b.width;l.setAttribute('x1',x);l.setAttribute('x2',x);l.setAttribute('visibility','visible');
+  if(!dot)dot=L.circleMarker(p.ll,{radius:10,color:'#12233f',weight:4,fillColor:'#fff',fillOpacity:1,pane:'dots',interactive:false,renderer:L.svg({pane:'dots',padding:1})}).addTo(map);
+  dot.setLatLng(p.ll);if(!map.getBounds().pad(-.08).contains(p.ll))map.panTo(p.ll,{animate:false});
+  $('info').innerHTML=`<b style="color:${c.c}">Km ${fr((d/1000).toFixed(1))}</b><p>Altitude ${Math.round(p.e)} m</p>`;
+}
+$('prof').addEventListener('pointerdown',e=>{try{$('prof').setPointerCapture(e.pointerId)}catch{}scrub(e)});
+$('prof').addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)scrub(e)});
+function update(){
+  sel=on.size===1?[...on][0]:-1;if(dot){dot.remove();dot=null}
+  const all=on.size===R.length;
+  $('all').innerHTML=on.size?'Tout<small>masquer</small>':'Tout<small>afficher</small>';
+  R.forEach((c,i)=>$('p'+i).setAttribute('aria-pressed',on.has(i)));
+  $('info').innerHTML=sel>=0?resume(R[sel]):!on.size?'<b>Aucun parcours affiché</b><p>Touche une distance pour l’afficher.</p>':
+    `<b>${all?`Les ${R.length} parcours`:R.filter((_,i)=>on.has(i)).map(c=>c.n).join(', ')}</b><p>Zoome et touche un numéro pour voir qui va où.</p>`;
+  map.closePopup();profile();map.invalidateSize({animate:false,pan:false});widths();decorate();drawSplits();
+}
+const tick='<svg class="tk" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M4.6 8.2 7 10.6 11.4 5.8"/></svg>';
+$('tabs').innerHTML='<button id="all" style="--c:#12233f"></button>'+R.map((c,i)=>`<button id="p${i}" style="--c:${c.c}" aria-label="${c.n}, ${c.lab} km">${tick}<span>${c.lab}<small>km</small></span></button>`).join('');
+$('all').hidden=R.length<2;
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.id==='all'){if(on.size)on.clear();else R.forEach((_,i)=>on.add(i))}
+  else{const i=+b.id.slice(1);on.has(i)?on.delete(i):on.add(i)}
+  update()});
+map.on('zoomend',()=>{widths();drawSplits()});map.on('moveend',decorate);
+addEventListener('resize',()=>{map.invalidateSize();profile()});
+map.fitBounds(full,{animate:false});
+update();
+map.fitBounds(full,{padding:[22,22],animate:false});
+// Position en direct : reste dans le téléphone, rien n'est envoyé.
+// Trois états : éteint, suivi (carte centrée), allumé sans suivi (après un déplacement de la carte à la main).
+let watch=null,follow=false,me=null,halo=null,tmr=0,lock=null,last=null,out=null;
+const gpsBox=L.control({position:'bottomright'});
+gpsBox.onAdd=()=>{const n=L.DomUtil.create('div'),k=L.DomUtil.create('button','',n),b=L.DomUtil.create('button','',n);n.id='nav';
+  k.id='cap';k.setAttribute('aria-label','Orienter la carte dans ma direction');k.setAttribute('aria-pressed','false');
+  k.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 2 16 12H8z" fill="#e4002b"/><path class="s" d="M12 22 8 12h8z" fill="#12233f"/></svg>';k.onclick=orient;
+  b.id='gps';b.setAttribute('aria-label','Ma position');b.setAttribute('aria-pressed','false');
+  b.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
+  L.DomEvent.disableClickPropagation(n);b.onclick=()=>!watch?start():follow?stop():(follow=true,centre(),paint());return n};
+gpsBox.addTo(map);
+const say=(t,ms=6000)=>{clearTimeout(tmr);$('msg').textContent=t;$('msg').hidden=!t;if(t&&ms)tmr=setTimeout(()=>$('msg').hidden=true,ms)};
+// Orientation : le sens du déplacement (GPS) quand on avance, sinon la boussole du téléphone.
+let turn=false,head=null,gpsAt=0,listening=false,drawn=0,settle=0;
+const gap=(a,b)=>((a-b+540)%360)-180;
+function heading(h,soft){
+  head=head===null?h:(head+gap(h,head)*soft+360)%360;
+  const now=performance.now();if(now-drawn<80)return;drawn=now;
+  map.getContainer().style.setProperty('--h',head+'deg');const c=$('cone');if(c)c.hidden=false;
+  if(turn&&follow&&Math.abs(gap(-head,map.getBearing()))>2)aim(-head);
+}
+function aim(b){map.setBearing((b+360)%360);turned();clearTimeout(settle);settle=setTimeout(decorate,300)}
+function compass(e){
+  let h=Number.isFinite(e.webkitCompassHeading)?e.webkitCompassHeading:e.absolute&&e.alpha!==null?360-e.alpha:null;
+  if(h===null||Date.now()-gpsAt<4000)return;
+  heading((h+(screen.orientation?.angle??self.orientation??0)+360)%360,.25);
+}
+async function listen(){
+  if(listening)return true;
+  const D=self.DeviceOrientationEvent;if(!D)return false;
+  if(D.requestPermission){try{if(await D.requestPermission()!=='granted')return false}catch{return false}}
+  addEventListener('deviceorientationabsolute',compass);addEventListener('deviceorientation',compass);return listening=true;
+}
+async function orient(){
+  if(turn){turn=false;aim(0);paint();return}
+  turn=true;const ok=listen(); // la demande d'accès à la boussole doit partir directement du toucher
+  if(!watch)start();else{follow=true;centre()}
+  paint();
+  if(!await ok)say('Boussole non autorisée : la carte tournera seulement quand tu avances.',7000);
+  if(head!==null&&turn)aim(-head);
+}
+const paint=()=>{$('cap').setAttribute('aria-pressed',turn);$('gps').setAttribute('aria-pressed',follow);$('gps').classList.toggle('off',!!watch&&!follow)};
+const inside=ll=>map.options.maxBounds&&L.latLngBounds(map.options.maxBounds).contains(ll);
+function centre(){if(last&&inside(last))map.setView(last,Math.max(map.getZoom(),16),{animate:false})}
+async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
+function start(){
+  if(!navigator.geolocation)return say('Ce navigateur ne donne pas la position.');
+  follow=true;say('Recherche du GPS…',0);
+  watch=navigator.geolocation.watchPosition(p=>{
+    const first=!last;last=[p.coords.latitude,p.coords.longitude];
+    if(p.coords.speed>1&&Number.isFinite(p.coords.heading)){gpsAt=Date.now();heading(p.coords.heading,.6)}const a=p.coords.accuracy;
+    if(!me){me=L.marker(last,{interactive:false,keyboard:false,zIndexOffset:20000,icon:L.divIcon({className:'',iconSize:[20,20],html:'<div class="me"><div id="cone" hidden></div></div>'})}).addTo(map);
+      halo=L.circle(last,{radius:a,color:'#1473e6',weight:1,fillOpacity:.12,interactive:false}).addTo(map)}
+    me.setLatLng(last);halo.setLatLng(last).setRadius(a);
+    const was=out;out=!inside(last);
+    if(out){if(was!==true)say('Tu es en dehors de la carte : ton point apparaîtra en arrivant sur place.',9000)}
+    else{if(was!==false&&follow)centre();else if(follow)map.panTo(last,{animate:false});
+      if(a>50)say(`Position approximative (± ${Math.round(a)} m)`,4000);else if(first||was||/GPS|Signal/.test($('msg').textContent))say('')}
+  },e=>{if(e.code===1){stop();say('Position refusée. Autorise la localisation pour ce site dans les réglages du navigateur, puis réessaie.',12000)}
+    else say('Signal GPS perdu, nouvelle recherche…',0)},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
+  awake();paint();
+}
+function stop(){navigator.geolocation.clearWatch(watch);watch=null;follow=false;last=out=head=null;if(turn){turn=false;aim(0)}me?.remove();halo?.remove();me=halo=null;lock?.release?.();lock=null;say('');paint()}
+map.on('dragstart',()=>{if(follow){follow=false;paint()}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&watch)awake()});
+$('open').onclick=()=>{list();$('list').hidden=false};$('shut').onclick=()=>$('list').hidden=true;
+$('rows').addEventListener('click',e=>{const t=e.target.closest('tr[data-n]');if(t)go(+t.dataset.n)});
+$('rows').addEventListener('keydown',e=>{const t=e.target.closest('tr[data-n]');if(t&&e.key==='Enter')go(+t.dataset.n)});
+self.__go=go;self.__map=map;self.__ev=EV;self.__heading=h=>{drawn=0;heading(h,1)};
+}

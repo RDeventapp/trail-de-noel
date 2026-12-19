@@ -1,13 +1,13 @@
 # TraceTeam
 
-Lecteur de GPX pour les équipes d'organisation : balisage, débalisage et circulation sur le parcours pendant la course.
+Tous les parcours d'un événement sur une seule carte, pour les équipes qui balisent, débalisent et se déplacent sur la course.
 
-- plusieurs parcours affichés en même temps, avec leurs tronçons communs sur un seul trait
-- sens de course, kilomètres, profil, départs, dénivelé et ravitaillements
-- intersections numérotées : qui va où, et à quel kilomètre
-- position GPS en direct et carte orientée dans le sens de la marche
+En ligne : https://rdeventapp.github.io/trail-de-noel/
 
-Événement chargé : Trail de Noël, Cassis, 19 décembre 2026.
+- `index.html` : écrans et style
+- `app.js` : accueil, création d'événement, sauvegarde dans le téléphone, partage par lien
+- `geo.js` : lecture des GPX, distance, dénivelé, tronc commun, intersections, sections
+- `map.js` : carte, position GPS, boussole, profil, détails
+- `data.js`, `net.js`, `t/` : événement Trail de Noël (Cassis), vérifié avec les données de rues IGN
 
-Page statique : ouvrir `index.html`. `data.js` contient l'événement et les parcours, `net.js` le tracé simplifié et les intersections, `t/` le fond de carte.
-Fond de carte : Plan IGN © IGN. Carte affichée avec Leaflet et leaflet-rotate.
+Aucun serveur : les événements créés restent dans le navigateur. Le lien de partage contient tout l'événement.

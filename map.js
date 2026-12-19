@@ -171,11 +171,9 @@ $('prof').addEventListener('pointerdown',e=>{try{$('prof').setPointerCapture(e.p
 $('prof').addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)scrub(e)});
 function update(){
   sel=on.size===1?[...on][0]:-1;if(dot){dot.remove();dot=null}
-  const all=on.size===R.length;
   $('all').innerHTML=on.size?'Tout<small>masquer</small>':'Tout<small>afficher</small>';
   R.forEach((c,i)=>$('p'+i).setAttribute('aria-pressed',on.has(i)));
-  $('info').innerHTML=sel>=0?resume(R[sel]):!on.size?'<b>Aucun parcours affiché</b><p>Touche une distance pour l’afficher.</p>':
-    `<b>${all?`Les ${R.length} parcours`:R.filter((_,i)=>on.has(i)).map(c=>c.n).join(', ')}</b><p>Zoome et touche un numéro pour voir qui va où.</p>`;
+  $('info').innerHTML=sel>=0?resume(R[sel]):!on.size?'<b>Aucun parcours affiché</b><p>Touche une distance pour l’afficher.</p>':'';$('info').hidden=on.size>1;
   map.closePopup();profile();map.invalidateSize({animate:false,pan:false});widths();decorate();drawSplits();
 }
 const tick='<svg class="tk" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M4.6 8.2 7 10.6 11.4 5.8"/></svg>';

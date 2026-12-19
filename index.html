@@ -6,6 +6,8 @@
 <meta name="description" content="TraceTeam : les parcours GPX d'une course sur une seule carte, pour les équipes qui balisent, débalisent et circulent sur le terrain.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta property="og:title" content="TraceTeam">
+<meta property="og:image" content="https://rdeventapp.github.io/trail-de-noel/partage.jpg">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="TraceTeam">
@@ -87,8 +89,8 @@ svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;strok
 /* accueil et création */
 .page{max-width:620px;margin:0 auto;padding:0 18px 40px}
 #hero{background:var(--ink);color:#fff;padding:calc(34px + env(safe-area-inset-top)) 18px 30px;overflow:hidden}
-#hero>div{max-width:584px;margin:auto}#hero svg{display:block;width:100%;height:auto;margin:0 0 22px}
-#hero h1{font-size:44px;line-height:1.05;margin:0 0 8px}#hero p{margin:0 0 22px;font-size:17px;color:#d5deed}
+#hero>div{max-width:584px;margin:auto}#hero h1{display:flex;align-items:center;gap:14px}#hero .lg{width:84px;height:77px;flex:none}
+#hero h1{font-size:42px;line-height:1.05;margin:0 0 14px}#hero p{margin:0 0 22px;font-size:17px;color:#d5deed}
 .main{display:block;width:100%;min-height:56px;border-radius:14px;background:#fff;color:var(--ink);font-weight:700;font-size:17px;text-align:center;text-decoration:none;padding:15px}
 .main.dark{background:var(--ink);color:#fff}.main:disabled{opacity:.4;cursor:default}
 h3{font-size:17px;margin:26px 0 10px}
@@ -146,9 +148,11 @@ h2{font-size:22px;line-height:1.2;margin:0 0 4px}.big{display:flex;gap:22px;marg
 .bm b{position:absolute;transform:translate(-50%,-34px);white-space:nowrap;background:#fff;color:#b3001f;border:2px solid var(--c);border-radius:8px;padding:1px 7px;font:700 13px/20px Poppins,sans-serif;box-shadow:0 1px 5px #0005}
 #hlb{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:46px;padding:0 14px;background:#fff;border-bottom:1px solid #dde3ea;font-size:15px}#hlb[hidden]{display:none}#hlb b{color:#0b4fd0}#hlb i{display:inline-block;width:18px;height:7px;border-radius:4px;margin:0 6px 1px 4px}
 .dim .leaflet-net-pane,.dim .leaflet-neta-pane{opacity:.28}
+#carte h1 .lg{width:46px;height:42px}#event{text-align:left;padding-left:6px}#event b{font-size:17px}
 </style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="5 16 90 82"><g fill="none" stroke-width="17"><clipPath id="g"><path d="M0 0H50V60H0z"/></clipPath><clipPath id="d"><path d="M50 0H100V60H50z"/></clipPath><path clip-path="url(#g)" d="M50 56V52C50 36 40 27 26 27H15" stroke="#E4002B" stroke-linecap="round"/><path clip-path="url(#d)" d="M50 56V52C50 36 60 27 74 27H85" stroke="#2F7BFF" stroke-linecap="round"/><path d="M50 87V80" stroke="#E4002B" stroke-linecap="round"/><path d="M50 87V50" stroke="#E4002B"/><path d="M50 83V72.5M50 62V50" stroke="#2F7BFF"/></g><circle cx="50" cy="46" r="12.5" fill="#12233f"/><circle cx="50" cy="46" r="8.5" fill="none" stroke="#fff" stroke-width="5"/></symbol></svg>
 <main id="home" hidden>
-<div id="hero"><div><svg viewBox="0 0 584 190" aria-hidden="true" fill="none" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"><path d="M160 112C210 60 250 20 330 26S440 78 500 58 560 20 600 12" stroke="#E4002B"/><path d="M160 112c60 4 96 50 160 46s90-60 150-48 70 40 130 38" stroke="#0B7BFF"/><path d="M160 112c44 40 70 86 130 90" stroke="#FF8A00"/><path d="M-20 150C40 150 60 112 160 112" stroke="#E4002B" stroke-dasharray="22 44" stroke-linecap="butt"/><path d="M-20 150C40 150 60 112 160 112" stroke="#0B7BFF" stroke-dasharray="22 44" stroke-dashoffset="-22" stroke-linecap="butt"/><path d="M-20 150C40 150 60 112 160 112" stroke="#FF8A00" stroke-dasharray="22 44" stroke-dashoffset="-44" stroke-linecap="butt"/><circle cx="160" cy="112" r="16" fill="#12233f" stroke="#fff" stroke-width="6"/></svg><h1>TraceTeam</h1><p>Tous les parcours d’un événement, sur une seule carte.</p><a class="main" href="#new">Créer un événement</a></div></div>
+<div id="hero"><div><h1><svg class="lg" aria-hidden="true"><use href="#logo"/></svg>TraceTeam</h1><p>Tous les parcours d’un événement, sur une seule carte.</p><a class="main" href="#new">Créer un événement</a></div></div>
 <div class="page"><h3>Événements</h3><div id="evs"></div></div>
 </main>
 <main id="form" class="page" hidden>
@@ -165,7 +169,7 @@ h2{font-size:22px;line-height:1.2;margin:0 0 4px}.big{display:flex;gap:22px;marg
 <button class="main dark" id="f-ok" disabled>Créer l’événement</button>
 </main>
 <div id="carte" hidden>
-<header><h1><a href="#" aria-label="Tous les événements"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>TraceTeam</a></h1><span id="event"></span><button id="share" aria-label="Partager l’événement"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg></button></header>
+<header><h1><a href="#" aria-label="Tous les événements"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><svg class="lg" role="img" aria-label="TraceTeam"><use href="#logo"/></svg></a></h1><span id="event"></span><button id="share" aria-label="Partager l’événement"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg></button></header>
 <div id="map" aria-label="Carte des parcours"><div id="msg" role="status" hidden></div></div>
 <button id="hlb" hidden><span id="hlt"></span><b>Retour au plan</b></button>
 <section id="list" hidden aria-label="Détails"><div class="top"><b>Détails</b><button id="shut">Fermer</button></div>

@@ -1,7 +1,9 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Trail de Noël, carte des parcours</title>
-<meta name="claude:search" content="Carte interactive des quatre parcours du Trail de Noël à Cassis, le 19 décembre 2026 : La Cassidaine 21 km, La Janot 15 km, La Calade 10 km et La Nocturne 9,5 km. On zoome jusqu'aux rues, on affiche ou masque chaque course, on lit les kilomètres, le sens de course et le profil altimétrique.">
+<title>TraceTeam</title>
+<meta name="apple-mobile-web-app-title" content="TraceTeam">
+<meta name="application-name" content="TraceTeam">
+<meta name="description" content="TraceTeam : les parcours GPX d'une course sur une seule carte, pour les équipes qui balisent, débalisent et circulent sur le terrain.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="lib/leaflet.css">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;700&display=swap">
@@ -14,7 +16,7 @@ button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 header{background:var(--ink);color:#fff;padding:9px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px}
-h1{white-space:nowrap;font-size:21px;line-height:1.1;margin:0}header span{font-size:13px;text-align:right}
+h1{white-space:nowrap;font-size:23px;line-height:1.1;margin:0}header span{font-size:13px;text-align:right}
 #map{flex:1;background:#f0eee6;font-family:inherit}
 #panel{padding:10px 12px 12px;box-shadow:0 -2px 12px #0002;z-index:1000}
 #tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -73,7 +75,7 @@ td{padding:9px 4px;border-bottom:1px solid #dde3ea;vertical-align:top}td small{d
 .leaflet-bar a{width:44px!important;height:44px!important;line-height:44px!important;font-size:24px!important;color:var(--ink)!important}
 .leaflet-control-attribution{font-size:11px!important}
 </style></head><body>
-<header><h1>Trail de Noël</h1><span>Cassis, 19 décembre 2026</span></header>
+<header><h1>TraceTeam</h1><span id="event"></span></header>
 <div id="map" aria-label="Carte des parcours"><div id="msg" role="status" hidden></div></div>
 <section id="list" hidden aria-label="Liste des intersections"><div class="top"><b>Intersections</b><button id="shut">Fermer</button></div><p>Kilomètre de passage de chaque course. Touche une ligne pour la voir sur la carte.</p><div id="rows"></div></section>
 <section id="panel"><div id="tabs" role="group" aria-label="Afficher ou masquer les parcours"></div><div id="low"><div id="info" aria-live="polite"></div><button id="open">Intersections</button></div><svg id="prof" hidden role="img" aria-label="Profil altimétrique"></svg></section>
@@ -83,7 +85,10 @@ td{padding:9px 4px;border-bottom:1px solid #dde3ea;vertical-align:top}td small{d
 <script src="net.js"></script>
 <script>
 {
-const $=i=>document.getElementById(i),fr=n=>String(n).replace('.',',');
+const $=i=>document.getElementById(i);
+// Le nom de l'outil est dans la page ; l'événement affiché vient de data.js
+$('event').append(EVENT.nom,document.createElement('br'),`${EVENT.lieu}, ${EVENT.date}`);document.title=`TraceTeam · ${EVENT.nom}`;
+const fr=n=>String(n).replace('.',',');
 const map=L.map('map',{center:[43.2215,5.546],zoom:13,rotate:true,rotateControl:false,touchRotate:false,shiftKeyRotate:false,zoomControl:false,minZoom:12.5,maxZoom:19,zoomSnap:.5,maxBounds:[[43.165,5.48],[43.275,5.612]],maxBoundsViscosity:.8});
 L.control.zoom({position:'topright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(map);
 L.control.scale({imperial:false}).addTo(map);
@@ -288,7 +293,7 @@ function start(){
       halo=L.circle(last,{radius:a,color:'#1473e6',weight:1,fillOpacity:.12,interactive:false}).addTo(map)}
     me.setLatLng(last);halo.setLatLng(last).setRadius(a);
     const was=out;out=!inside(last);
-    if(out){if(was!==true)say('Tu es en dehors de la carte : ton point apparaîtra en arrivant à Cassis.',9000)}
+    if(out){if(was!==true)say('Tu es en dehors de la carte : ton point apparaîtra en arrivant à '+EVENT.lieu+'.',9000)}
     else{if(was!==false&&follow)centre();else if(follow)map.panTo(last,{animate:false});
       if(a>50)say(`Position approximative (± ${Math.round(a)} m)`,4000);else if(first||was||/GPS|Signal/.test($('msg').textContent))say('')}
   },e=>{if(e.code===1){stop();say('Position refusée. Autorise la localisation pour ce site dans les réglages du navigateur, puis réessaie.',12000)}

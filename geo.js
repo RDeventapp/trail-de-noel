@@ -175,15 +175,6 @@ function analyse(cs,o={}){
   const shared=P.map((p,c)=>{let a=0,t=0;for(let i=1;i<p.length;i++){const l=p[i][1]-p[i-1][1];t+=l;if(Object.keys(E.get(ek(p[i-1][0],p[i][0])).c).length>1)a+=l}return t?a/t:0});
   return{NET,INTER:done.map(({ll,k,m})=>({ll,k,m})),shared};
 }
-// Sections d'un parcours : d'une intersection à la suivante, avec distance, dénivelé et courses présentes
-function sections(c,ci,INTER,NET,active){
-  const cuts=[];INTER.forEach((n,i)=>{if(active&&!active.has(i))return;n.m.forEach(w=>(w.c[ci]||[]).forEach(k=>cuts.push([k*1000,i+1])))});
-  cuts.sort((a,b)=>a[0]-b[0]);const all=[[0,'Départ'],...cuts,[c.len,'Arrivée']],out=[];
-  for(let i=1;i<all.length;i++){const[a,n]=all[i-1],[b,m]=all[i];if(b-a<40)continue;
-    const e=[];c.dist.forEach((d,j)=>{if(d>=a&&d<=b)e.push(c.p[j][2])});const[up,dn]=e.length>1?climb(e):[0,0];
-    out.push({from:n,to:m,a,b,len:b-a,up:Math.round(up),dn:Math.round(dn)})}
-  return out;
-}
-return{parse,measure,light,analyse,sections,climb};
+return{parse,measure,light,analyse,climb};
 })();
 if(typeof module!=='undefined')module.exports=GEO;

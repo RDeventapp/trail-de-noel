@@ -9,7 +9,7 @@ function basemap(map,c){
   :L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© les contributeurs d’OpenStreetMap'}).addTo(map)}
 function openMap(EV){
 const COURSES=EV.cs,NET=EV.NET,INTER=EV.INTER,lat0=COURSES[0].p[0][0];
-$('event').innerHTML=`<b>${esc(EV.nom)}</b><i>${esc([EV.lieu,jour(EV.date,'short')].filter(Boolean).join(', '))}</i>`;document.title=`${EV.nom} · TraceTeam`;
+$('event').innerHTML=`<b>${esc(EV.nom)}</b><i>${esc([EV.lieu,dates(EV,'short')].filter(Boolean).join(', '))}</i>`;document.title=`${EV.nom} · TraceTeam`;
 const full=L.latLngBounds(COURSES.flatMap(c=>c.p.map(p=>[p[0],p[1]])));
 const map=L.map('map',{center:full.getCenter(),zoom:13,rotate:true,rotateControl:false,touchRotate:false,shiftKeyRotate:false,zoomControl:false,minZoom:EV.tiles?12.5:5,maxZoom:19,zoomSnap:EV.tiles?.5:1,maxBounds:EV.tiles?[[43.165,5.48],[43.275,5.612]]:full.pad(1.5),maxBoundsViscosity:.8});
 L.control.zoom({position:'topright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(map);
@@ -37,7 +37,7 @@ const R=COURSES.map((c,i)=>{
   const pane=map.createPane('c'+i,map.getPane('rotatePane')),apane=map.createPane('a'+i,map.getPane('norotatePane'));apane.style.zIndex=410+i;apane.style.pointerEvents='none';pane.style.zIndex=410+i;pane.style.pointerEvents='none';
   const r=L.svg({pane:'c'+i,padding:1});
   const mk=(color,weight)=>L.polyline(ll,{pane:'c'+i,renderer:r,color,weight,interactive:false,smoothFactor:.2}).addTo(map);
-  return{...c,n:esc(c.n),h:esc(c.h||''),r:esc(c.r||''),ll,dist,len:dist.at(-1),tot:c.len||dist.at(-1),pane,apane,casing:mk('#fff',9),top:mk(c.c,6)};
+  return{...c,n:esc(c.n),ll,dist,len:dist.at(-1),tot:c.len||dist.at(-1),pane,apane,casing:mk('#fff',9),top:mk(c.c,6)};
 });
 const at=(c,d)=>{d=Math.max(0,Math.min(c.len,d));let j=c.dist.findIndex(x=>x>=d);if(j<1)j=1;
   const t=(d-c.dist[j-1])/((c.dist[j]-c.dist[j-1])||1),a=c.p[j-1],b=c.p[j],q=k=>a[k]+(b[k]-a[k])*t;
@@ -86,25 +86,42 @@ const moves=p=>p.m.map(m=>({...m,v:R.map(c=>c.d).filter(d=>m.c[d]&&on.has(idx(d)
 const active=()=>INTER.map((p,n)=>({p,n:n+1,m:moves(p)})).filter(x=>x.m.length&&(sel>=0||new Set(x.m.flatMap(m=>[m.a,m.b])).size>2));
 const through=(x,d)=>x.m.flatMap(m=>m.v.includes(d)?m.c[d]:[]).sort((a,b)=>a-b);
 const card=x=>`<b>${x.p.t?x.n+'. '+x.p.t:'Intersection '+x.n}</b><p class="ty">${x.p.k}</p>`+x.m.map(m=>`<div class="pr"><span>${m.s[0].toUpperCase()+m.s.slice(1)}<small>en venant ${/^[eo]/.test(m.f)?'de l’':'du '}${m.f}</small></span><span>${m.v.map(d=>`<span class="kp"><em style="--c:${col(d)}">${lab(d)}</em>km ${kms(m.c[d])}</span>`).join('')}</span></div>`).join('')+`<a class="go" target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=${x.p.ll.join(',')}">Y aller</a>`;
+// Ravitos et barrières horaires des parcours affichés
+const stops=L.layerGroup().addTo(map);
+function drawStops(){
+  stops.clearLayers();if(map.getZoom()<(EV.tiles?13.5:12))return;const rv=[],P=(i,k)=>at(R[i],k*1000*R[i].len/R[i].tot).ll;
+  COURSES.forEach((c,i)=>{if(!on.has(i))return;
+    ravs(c).forEach(k=>{const q=P(i,k);if(!rv.some(o=>map.distance(o,q)<150))rv.push(q)});
+    [...(c.b||[]),...(c.f?[[c.len/1000-.001,c.f]]:[])].forEach(([k,h])=>{if(k&&h)L.marker(P(i,k),{interactive:false,keyboard:false,zIndexOffset:700,icon:L.divIcon({className:'bm',iconSize:[0,0],html:`<b style="--c:${c.c}">${heure(h)}</b>`})}).addTo(stops)})});
+  rv.forEach(q=>L.marker(q,{interactive:false,keyboard:false,zIndexOffset:650,icon:L.divIcon({className:'',iconSize:[28,28],html:'<div class="rv"><svg viewBox="0 0 24 24"><path d="M6 5h12l-1.6 15H7.6zM6.6 10.5h10.8"/></svg></div>'})}).addTo(stops));
+}
 function drawSplits(){
-  splits.clearLayers();const z=map.getZoom(),sm=z<15;if(z<(EV.tiles?13.5:13))return;
+  drawStops();  splits.clearLayers();const z=map.getZoom(),sm=z<15;if(z<(EV.tiles?13.5:13))return;
   active().forEach(x=>{const tag=sel>=0&&z>=16.5?`<b class="kt" style="--c:${R[sel].c}">km ${kms(through(x,R[sel].d))}</b>`:'';
     L.marker(x.p.ll,{title:'Intersection '+x.n,alt:'Intersection '+x.n,zIndexOffset:500,icon:L.divIcon({className:'sp'+(sm?' s':''),iconSize:sm?[26,26]:[40,40],html:`<i>${sm?'':x.n}</i>${tag}`})})
      .bindPopup(card(x),{autoPanPadding:[20,20],maxHeight:300,minWidth:220}).addTo(splits)});
 }
+const k1=v=>fr((v/1000).toFixed(1));
+// Feuille de route : un parcours à la fois, du départ à l'arrivée
+let cur=0,more=false;
 function list(){
-  if(tab==='parcours')return $('rows').innerHTML=fiche();if(tab==='sections')return $('rows').innerHTML=troncons();
-  const a=active(),cs=R.filter((_,i)=>on.has(i));
-  $('rows').innerHTML=a.length?`<table><thead><tr><th>N°</th><th>${INTER.some(x=>x.t)?'Lieu':'Type'}</th>${cs.map(c=>`<th><em style="--c:${c.c}">${c.lab}</em></th>`).join('')}</tr></thead><tbody>${a.map(x=>`<tr data-n="${x.n}" tabindex="0"><td>${x.n}</td><td>${x.p.t?`${x.p.t}<small>${x.p.k}</small>`:x.p.k}</td>${cs.map(c=>`<td>${through(x,c.d).map(k=>fr(k.toFixed(1))).join('<br>')||'–'}</td>`).join('')}</tr>`).join('')}</tbody></table>`:'<p>Aucune intersection entre les parcours affichés.</p>';
+  const c=R[cur],e=COURSES[cur],rows=[];
+  $('who').innerHTML=R.length<2?'':R.map((c,i)=>`<button data-i="${i}" style="--c:${c.c}" aria-pressed="${i===cur}">${c.lab}</button>`).join('');
+  INTER.forEach((n,i)=>n.m.forEach(m=>(m.c[c.d]||[]).forEach(k=>{
+    const oth=f=>[...new Set(n.m.filter(f).flatMap(x=>Object.keys(x.c)))].filter(d=>d!==c.d&&!m.c[d]),q=l=>l.map(d=>`<em class="ch" style="--c:${col(d)}">${lab(d)}</em>`).join(' ');
+    const out=oth(x=>x.a===m.a&&x.b!==m.b),inn=oth(x=>x.b===m.b&&x.a!==m.a),dir=m.s.replace('légèrement','un peu').replace(/demi-tour.*/,'demi-tour');
+    if(out.length||inn.length)rows.push([k,[out.length&&`Séparation ${q(out)}`,inn.length&&`Collision ${q(inn)}`].filter(Boolean).join('<br>'),out.length?dir:'',i+1])})));
+  const nb=rows.length;if(!more)rows.length=0;
+  ravs(e).forEach(k=>rows.push([k,'<b>Ravito</b>','',0]));
+  (e.b||[]).forEach(b=>b[0]&&b[1]&&rows.push([b[0]+.0002,`<b class="bh">Barrière ${heure(b[1])}</b>`,days(EV)>1?dayOf(EV,b[2]??e.j??0):'',0]));
+  rows.sort((a,b)=>a[0]-b[0]);
+  $('rows').innerHTML=`<h2 style="color:${c.c}">${c.n}</h2>
+<div class="big"><span><b>${k1(c.tot)}</b>km</span>${c.up==null?'':`<span><b>${c.up}</b>m D+</span><span><b>${c.dn}</b>m D−</span>`}</div>
+<ul class="way" style="--c:${c.c}"><li class="e"><b>0</b><span><b>Départ${e.h?' '+heure(e.h):''}</b></span>${days(EV)>1?`<small>${dayOf(EV,e.j||0)}</small>`:''}</li>
+${rows.map(([k,t,d,n])=>`<li ${n?`data-n="${n}" tabindex="0" role="button"`:''}><b>${fr(k.toFixed(1))}</b><span>${t}</span><small>${d}</small></li>`).join('')}
+<li class="e"><b>${k1(c.tot)}</b><span><b>Arrivée</b>${e.f?` <b class="bh">Barrière ${heure(e.f)}</b>`:''}</span></li></ul>${nb?`<button id="more">${more?'Masquer':'Voir'} les ${nb} séparations et collisions</button>`:''}`;
 }
-const m0=v=>v==null?'–':v+' m',k1=v=>fr((v/1000).toFixed(1))+' km';
-// Chiffres clés de chaque parcours affiché
-const fiche=()=>R.filter((_,i)=>on.has(i)).map(c=>{const t=[['Distance',k1(c.tot)],['Dénivelé +',m0(c.up)],['Dénivelé −',m0(c.dn)],['Altitude',c.hi==null?'–':`${c.lo} à ${c.hi} m`],c.h&&['Départ',c.h],c.r&&['Ravitos',c.r],R.length>1&&c.sh!=null&&['Tronc commun',Math.round(c.sh*100)+' %']].filter(Boolean);
-  return`<article style="--c:${c.c}"><h2>${c.n}</h2><dl>${t.map(([a,b])=>`<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></article>`}).join('')||'<p>Affiche au moins un parcours.</p>';
-// D'une intersection à la suivante
-const troncons=()=>{const ok=new Set(active().map(x=>x.n-1));return R.filter((_,i)=>on.has(i)).map(c=>`<article style="--c:${c.c}"><h2>${c.n}</h2><table><thead><tr><th>Section</th><th>Km</th><th>Longueur</th><th>D+</th><th>D−</th></tr></thead><tbody>${GEO.sections(c,c.d,INTER,NET,ok).map(s=>`<tr><td>${s.from} → ${s.to}</td><td>${fr((s.a/1000).toFixed(1))}</td><td>${s.len<1000?Math.round(s.len/10)*10+' m':k1(s.len)}</td><td>${c.hi==null?'–':s.up}</td><td>${c.hi==null?'–':s.dn}</td></tr>`).join('')}</tbody></table></article>`).join('')||'<p>Affiche au moins un parcours.</p>'};
-let tab='parcours';
-$('views').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;tab=b.dataset.v;[...$('views').children].forEach(x=>x.setAttribute('aria-pressed',x===b));list();$('list').scrollTop=0});
+$('who').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;list();$('list').scrollTop=0}});
 function go(n){$('list').hidden=true;if(follow){follow=false;paint()}map.setView(INTER[n-1].ll,17,{animate:false});
   splits.eachLayer(l=>l.options.title==='Intersection '+n&&l.openPopup())}
 function decorate(){
@@ -134,7 +151,7 @@ function decorate(){
     const q=map.latLngToContainerPoint(p.ll),hit=INTER.some(s=>s.m.some(m=>m.c[c.d])&&map.latLngToContainerPoint(s.ll).distanceTo(q)<24);
     L.marker(p.ll,{interactive:false,keyboard:false,icon:L.divIcon({className:'',iconSize:[26,26],iconAnchor:[13,hit?37:13],html:`<div class="km" style="--c:${c.c}">${k}</div>`})}).addTo(marks)}
 }
-const resume=c=>`<b style="color:${c.c}">${c.n}</b><p>${[k1(c.tot),c.up!=null&&c.up+' m D+',c.h&&'Départ '+c.h,c.r&&'Ravito '+c.r].filter(Boolean).join(' · ')}</p>`;
+const resume=c=>`<b style="color:${c.c}">${c.n}</b><p>${[k1(c.tot)+' km',c.up!=null&&c.up+' m D+',COURSES[sel].h&&'Départ '+heure(COURSES[sel].h)].filter(Boolean).join(' · ')}</p>`;
 function profile(){
   const s=$('prof');s.toggleAttribute('hidden',sel<0||R[sel].hi==null);if(sel<0||R[sel].hi==null)return;
   const c=R[sel],W=s.clientWidth,H=74,lo=c.lo>300?c.lo-(c.hi-c.lo)*.15:0,max=(c.hi-lo)*1.08||1,X=d=>d/c.len*W,Y=e=>H-16-(e-lo)/max*(H-20);
@@ -238,9 +255,9 @@ function start(){
 function stop(){navigator.geolocation.clearWatch(watch);watch=null;follow=false;last=out=head=null;if(turn){turn=false;aim(0)}me?.remove();halo?.remove();me=halo=null;lock?.release?.();lock=null;say('');paint()}
 map.on('dragstart',()=>{if(follow){follow=false;paint()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&watch)awake()});
-$('open').onclick=()=>{list();$('list').hidden=false};$('shut').onclick=()=>$('list').hidden=true;
-$('rows').addEventListener('click',e=>{const t=e.target.closest('tr[data-n]');if(t)go(+t.dataset.n)});
-$('rows').addEventListener('keydown',e=>{const t=e.target.closest('tr[data-n]');if(t&&e.key==='Enter')go(+t.dataset.n)});
+$('open').onclick=()=>{if(sel>=0)cur=sel;list();$('list').hidden=false};$('shut').onclick=()=>$('list').hidden=true;
+$('rows').addEventListener('click',e=>{if(e.target.id==='more'){more=!more;return list()}const t=e.target.closest('[data-n]');if(t)go(+t.dataset.n)});
+$('rows').addEventListener('keydown',e=>{const t=e.target.closest('[data-n]');if(t&&e.key==='Enter')go(+t.dataset.n)});
 // Portions du plan de balisage mises en avant sur la carte
 const hlPane=map.createPane('hl',map.getPane('rotatePane'));hlPane.style.zIndex=480;hlPane.style.pointerEvents='none';
 const hl=L.layerGroup().addTo(map),hr=L.svg({pane:'hl',padding:1});
@@ -254,6 +271,6 @@ function high(l,text){
   $('hlt').innerHTML=text;if(follow){follow=false;paint()}map.fitBounds(B,{padding:[30,40],animate:false});
 }
 $('hlb').onclick=()=>{high();$('plan').hidden=false};
-baliser(EV,{high,go,save:EV.save||(()=>{})});
+baliser(EV,{high,go,at:(i,d)=>{map.setView(at(R[i],d*R[i].len/R[i].tot).ll,16,{animate:false})},save:()=>{EV.save();update()}});
 self.__go=go;self.__map=map;self.__ev=EV;self.__heading=h=>{drawn=0;heading(h,1)};
 }

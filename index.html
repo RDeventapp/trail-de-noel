@@ -42,12 +42,18 @@ h1{white-space:nowrap;font-size:21px;line-height:1.1;margin:0}header span{font-s
 .pr em{font-style:normal;color:#fff;background:var(--c);border-radius:7px;padding:3px 8px;font-weight:700;margin-right:4px}
 #gps{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#fff;box-shadow:0 1px 6px #0006;color:var(--ink)}
 #gps svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2}
+#nav{display:grid;gap:10px}
+#cap{display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:50%;background:#fff;box-shadow:0 1px 6px #0006}
+#cap svg{width:34px;height:34px;transform:rotate(var(--b,0deg))}
+#cap[aria-pressed=true]{background:#1473e6}#cap[aria-pressed=true] .s{fill:#fff}
 #gps[aria-pressed=true]{background:#1473e6;color:#fff}
 #gps.off{color:#1473e6}
 #msg{position:absolute;left:12px;right:72px;top:12px;z-index:900;background:#fff;border-radius:12px;padding:10px 14px;box-shadow:0 2px 10px #0004;font-size:14px}
 #msg[hidden]{display:none}
 .me{width:20px;height:20px;border-radius:50%;background:#1473e6;border:3px solid #fff;box-shadow:0 1px 6px #0008;position:relative}
 .me::before{content:"";position:absolute;inset:-3px;border-radius:50%;background:#1473e6;z-index:-1;animation:pulse 2s ease-out infinite}
+#cone{position:absolute;left:50%;top:50%;width:70px;height:70px;margin:-35px;z-index:-1;transform:rotate(calc(var(--h,0deg) + var(--b,0deg)));clip-path:polygon(50% 50%,18% 0,82% 0);background:radial-gradient(#1473e6cc 25%,#1473e600 70%)}
+#cone[hidden]{display:none}
 @keyframes pulse{from{transform:scale(1);opacity:.6}to{transform:scale(2.8);opacity:0}}
 #key{display:inline-block;width:11px;height:11px;border-radius:50%;background:#fff;border:3px solid var(--ink);margin-right:5px;vertical-align:-1px}
 .sf{background:var(--ink);color:#fff;border:2px solid #fff;border-radius:9px;font:700 12px/1.15 Poppins,sans-serif;padding:5px 8px;text-align:center;box-shadow:0 2px 6px #0006;white-space:nowrap}
@@ -59,11 +65,12 @@ h1{white-space:nowrap;font-size:21px;line-height:1.1;margin:0}header span{font-s
 <div id="map" aria-label="Carte des parcours"><div id="msg" role="status" hidden></div></div>
 <section id="panel"><div id="tabs" role="group" aria-label="Afficher ou masquer les parcours"></div><div id="info" aria-live="polite"></div><svg id="prof" hidden role="img" aria-label="Profil altimétrique"></svg></section>
 <script src="lib/leaflet.js"></script>
+<script src="lib/leaflet-rotate.js"></script>
 <script src="data.js"></script>
 <script>
 {
 const $=i=>document.getElementById(i),fr=n=>String(n).replace('.',',');
-const map=L.map('map',{zoomControl:false,minZoom:12.5,maxZoom:19,zoomSnap:.5,maxBounds:[[43.165,5.48],[43.275,5.612]],maxBoundsViscosity:.8});
+const map=L.map('map',{center:[43.2215,5.546],zoom:13,rotate:true,rotateControl:false,touchRotate:false,shiftKeyRotate:false,zoomControl:false,minZoom:12.5,maxZoom:19,zoomSnap:.5,maxBounds:[[43.165,5.48],[43.275,5.612]],maxBoundsViscosity:.8});
 L.control.zoom({position:'topright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(map);
 L.control.scale({imperial:false}).addTo(map);
 map.attributionControl.setPrefix(false);
@@ -86,16 +93,17 @@ const line=(pane,ll,color,weight)=>L.polyline(ll,{pane,color,weight,interactive:
 const R=COURSES.map((c,i)=>{
   const ll=c.p.map(p=>[p[0],p[1]]),dist=[0];
   for(let j=1;j<ll.length;j++)dist.push(dist[j-1]+map.distance(ll[j-1],ll[j]));
-  const pane=map.createPane('c'+i);pane.style.zIndex=410+i;pane.style.pointerEvents='none';
-  const r=L.svg({pane:'c'+i,padding:.6});
+  const pane=map.createPane('c'+i,map.getPane('rotatePane')),apane=map.createPane('a'+i,map.getPane('norotatePane'));apane.style.zIndex=410+i;apane.style.pointerEvents='none';pane.style.zIndex=410+i;pane.style.pointerEvents='none';
+  const r=L.svg({pane:'c'+i,padding:1});
   const mk=(color,weight)=>L.polyline(ll,{pane:'c'+i,renderer:r,color,weight,interactive:false,smoothFactor:.2}).addTo(map);
-  return{...c,ll,dist,len:dist.at(-1),pane,casing:mk('#fff',9),top:mk(c.c,6)};
+  return{...c,ll,dist,len:dist.at(-1),pane,apane,casing:mk('#fff',9),top:mk(c.c,6)};
 });
 const at=(c,d)=>{d=Math.max(0,Math.min(c.len,d));let j=c.dist.findIndex(x=>x>=d);if(j<1)j=1;
   const t=(d-c.dist[j-1])/((c.dist[j]-c.dist[j-1])||1),a=c.p[j-1],b=c.p[j],q=k=>a[k]+(b[k]-a[k])*t;
   return{ll:[q(0),q(1)],e:q(2),a,b}};
+map.createPane('dots',map.getPane('rotatePane')).style.zIndex=500;
 const marks=L.layerGroup().addTo(map),arrows=L.layerGroup().addTo(map);
-L.circleMarker([43.2133,5.5365],{radius:8,color:'#fff',weight:3,fillColor:'#12233f',fillOpacity:1,pane:'markerPane',renderer:L.svg({pane:'markerPane'})})
+L.circleMarker([43.2133,5.5365],{radius:8,color:'#fff',weight:3,fillColor:'#12233f',fillOpacity:1,pane:'dots',renderer:L.svg({pane:'dots',padding:1})})
  .bindTooltip('DÉPART<br>ARRIVÉE',{permanent:true,direction:'bottom',className:'sf',offset:[0,12]}).addTo(map);
 // on = parcours affichés ; sel = l'indice du parcours quand un seul est affiché, sinon -1
 const on=new Set(R.map((_,i)=>i));
@@ -105,9 +113,14 @@ function widths(){
   const z=map.getZoom(),w=z<14?5:z<16?6:8,vis=[...on].sort();
   R.forEach((c,i)=>{const off=on.has(i)?((vis.length-1)/2-vis.indexOf(i))*w*.72:0;
     c.pane.style.display=on.has(i)?'':'none';
-    c.pane.style.transform=`translate(${off}px,${off}px)`;
+    c.off=off;c.pane.style.transform=`translate(${off}px,${off}px)`;c.apane.style.display=c.pane.style.display;
     c.casing.setStyle({weight:w+(sel<0?2:4)});c.top.setStyle({weight:w});});
+  turned();
 }
+// Les chevrons et leur décalage suivent la rotation de la carte
+function turned(){const b=map.getBearing(),t=b*Math.PI/180,x=Math.cos(t)-Math.sin(t),y=Math.sin(t)+Math.cos(t);
+  map.getContainer().style.setProperty('--b',b+'deg');
+  R.forEach(c=>c.apane.style.transform=`translate(${c.off*x}px,${c.off*y}px)`)}
 const K=Math.cos(43.21*Math.PI/180);
 const splits=L.layerGroup().addTo(map);
 const chips=(a,s)=>a.length?`<div class="pr"><span>${s}</span><span>${a.map(d=>`<em style="--c:${R.find(c=>c.d===d).c}">${d}</em>`).join('')}</span></div>`:'';
@@ -130,7 +143,7 @@ function decorate(){
       const u=at(c,d-8*mpp).ll,v=at(c,d+8*mpp).ll,y=v[0]-u[0],x=(v[1]-u[1])*K;
       if(Math.hypot(x,y)*111195<15.5*mpp){miss=1;continue} // virage : on avance jusqu'à une portion droite
       const ang=Math.atan2(-y,x)*180/Math.PI;
-      L.marker(p.ll,{pane:'c'+i,interactive:false,keyboard:false,zIndexOffset:9000,icon:L.divIcon({className:'ar',iconSize:[s,s],html:`<svg width="${s}" height="${s}" viewBox="0 0 10 10" style="transform:rotate(${ang}deg)"><path d="M3.2 1.8 6.8 5 3.2 8.2" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`})}).addTo(arrows)}});
+      L.marker(p.ll,{pane:'a'+i,interactive:false,keyboard:false,zIndexOffset:9000,icon:L.divIcon({className:'ar',iconSize:[s,s],html:`<svg width="${s}" height="${s}" viewBox="0 0 10 10" style="transform:rotate(calc(${ang}deg + var(--b,0deg)))"><path d="M3.2 1.8 6.8 5 3.2 8.2" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`})}).addTo(arrows)}});
   if(sel<0)return;const c=R[sel],step=z<13.5?2:1;
   for(let k=step;k*1000<c.len;k+=step){const p=at(c,k*1000);if(!view.contains(p.ll))continue;
     // un kilomètre qui tombe sur un rond de séparation est décalé au-dessus
@@ -149,7 +162,7 @@ function profile(){
 function scrub(e){
   if(sel<0)return;const c=R[sel],b=$('prof').getBoundingClientRect(),d=Math.max(0,Math.min(1,(e.clientX-b.left)/b.width))*c.len,p=at(c,d);
   const l=$('cur'),x=d/c.len*b.width;l.setAttribute('x1',x);l.setAttribute('x2',x);l.setAttribute('visibility','visible');
-  if(!dot)dot=L.circleMarker(p.ll,{radius:10,color:'#12233f',weight:4,fillColor:'#fff',fillOpacity:1,pane:'markerPane',interactive:false,renderer:L.svg({pane:'markerPane',padding:.6})}).addTo(map);
+  if(!dot)dot=L.circleMarker(p.ll,{radius:10,color:'#12233f',weight:4,fillColor:'#fff',fillOpacity:1,pane:'dots',interactive:false,renderer:L.svg({pane:'dots',padding:1})}).addTo(map);
   dot.setLatLng(p.ll);if(!map.getBounds().pad(-.08).contains(p.ll))map.panTo(p.ll,{animate:false});
   $('info').innerHTML=`<b style="color:${c.c}">Km ${fr((d/1000).toFixed(1))}</b><p>Altitude ${Math.round(p.e)} m</p>`;
 }
@@ -179,12 +192,44 @@ map.fitBounds(L.latLngBounds(R.flatMap(c=>c.ll)),{padding:[22,22],animate:false}
 // Trois états : éteint, suivi (carte centrée), allumé sans suivi (après un déplacement de la carte à la main).
 let watch=null,follow=false,me=null,halo=null,tmr=0,lock=null,last=null,out=null;
 const gpsBox=L.control({position:'bottomright'});
-gpsBox.onAdd=()=>{const b=L.DomUtil.create('button');b.id='gps';b.setAttribute('aria-label','Ma position');b.setAttribute('aria-pressed','false');
+gpsBox.onAdd=()=>{const n=L.DomUtil.create('div'),k=L.DomUtil.create('button','',n),b=L.DomUtil.create('button','',n);n.id='nav';
+  k.id='cap';k.setAttribute('aria-label','Orienter la carte dans ma direction');k.setAttribute('aria-pressed','false');
+  k.innerHTML='<svg viewBox="0 0 24 24"><path d="M12 2 16 12H8z" fill="#e4002b"/><path class="s" d="M12 22 8 12h8z" fill="#12233f"/></svg>';k.onclick=orient;
+  b.id='gps';b.setAttribute('aria-label','Ma position');b.setAttribute('aria-pressed','false');
   b.innerHTML='<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>';
-  L.DomEvent.disableClickPropagation(b);b.onclick=()=>!watch?start():follow?stop():(follow=true,centre(),paint());return b};
+  L.DomEvent.disableClickPropagation(n);b.onclick=()=>!watch?start():follow?stop():(follow=true,centre(),paint());return n};
 gpsBox.addTo(map);
 const say=(t,ms=6000)=>{clearTimeout(tmr);$('msg').textContent=t;$('msg').hidden=!t;if(t&&ms)tmr=setTimeout(()=>$('msg').hidden=true,ms)};
-const paint=()=>{$('gps').setAttribute('aria-pressed',follow);$('gps').classList.toggle('off',!!watch&&!follow)};
+// Orientation : le sens du déplacement (GPS) quand on avance, sinon la boussole du téléphone.
+let turn=false,head=null,gpsAt=0,listening=false,drawn=0,settle=0;
+const gap=(a,b)=>((a-b+540)%360)-180;
+function heading(h,soft){
+  head=head===null?h:(head+gap(h,head)*soft+360)%360;
+  const now=performance.now();if(now-drawn<80)return;drawn=now;
+  map.getContainer().style.setProperty('--h',head+'deg');const c=$('cone');if(c)c.hidden=false;
+  if(turn&&follow&&Math.abs(gap(-head,map.getBearing()))>2)aim(-head);
+}
+function aim(b){map.setBearing((b+360)%360);turned();clearTimeout(settle);settle=setTimeout(decorate,300)}
+function compass(e){
+  let h=Number.isFinite(e.webkitCompassHeading)?e.webkitCompassHeading:e.absolute&&e.alpha!==null?360-e.alpha:null;
+  if(h===null||Date.now()-gpsAt<4000)return;
+  heading((h+(screen.orientation?.angle??self.orientation??0)+360)%360,.25);
+}
+async function listen(){
+  if(listening)return true;
+  const D=self.DeviceOrientationEvent;if(!D)return false;
+  if(D.requestPermission){try{if(await D.requestPermission()!=='granted')return false}catch{return false}}
+  addEventListener('deviceorientationabsolute',compass);addEventListener('deviceorientation',compass);return listening=true;
+}
+async function orient(){
+  if(turn){turn=false;aim(0);paint();return}
+  turn=true;const ok=listen(); // la demande d'accès à la boussole doit partir directement du toucher
+  if(!watch)start();else{follow=true;centre()}
+  paint();
+  if(!await ok)say('Boussole non autorisée : la carte tournera seulement quand tu avances.',7000);
+  if(head!==null&&turn)aim(-head);
+}
+const paint=()=>{$('cap').setAttribute('aria-pressed',turn);$('gps').setAttribute('aria-pressed',follow);$('gps').classList.toggle('off',!!watch&&!follow)};
 const inside=ll=>map.options.maxBounds&&L.latLngBounds(map.options.maxBounds).contains(ll);
 function centre(){if(last&&inside(last))map.setView(last,Math.max(map.getZoom(),16),{animate:false})}
 async function awake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
@@ -192,8 +237,9 @@ function start(){
   if(!navigator.geolocation)return say('Ce navigateur ne donne pas la position.');
   follow=true;say('Recherche du GPS…',0);
   watch=navigator.geolocation.watchPosition(p=>{
-    const first=!last;last=[p.coords.latitude,p.coords.longitude];const a=p.coords.accuracy;
-    if(!me){me=L.marker(last,{interactive:false,keyboard:false,zIndexOffset:20000,icon:L.divIcon({className:'',iconSize:[20,20],html:'<div class="me"></div>'})}).addTo(map);
+    const first=!last;last=[p.coords.latitude,p.coords.longitude];
+    if(p.coords.speed>1&&Number.isFinite(p.coords.heading)){gpsAt=Date.now();heading(p.coords.heading,.6)}const a=p.coords.accuracy;
+    if(!me){me=L.marker(last,{interactive:false,keyboard:false,zIndexOffset:20000,icon:L.divIcon({className:'',iconSize:[20,20],html:'<div class="me"><div id="cone" hidden></div></div>'})}).addTo(map);
       halo=L.circle(last,{radius:a,color:'#1473e6',weight:1,fillOpacity:.12,interactive:false}).addTo(map)}
     me.setLatLng(last);halo.setLatLng(last).setRadius(a);
     const was=out;out=!inside(last);
@@ -204,10 +250,10 @@ function start(){
     else say('Signal GPS perdu, nouvelle recherche…',0)},{enableHighAccuracy:true,maximumAge:2000,timeout:20000});
   awake();paint();
 }
-function stop(){navigator.geolocation.clearWatch(watch);watch=null;follow=false;last=out=null;me?.remove();halo?.remove();me=halo=null;lock?.release?.();lock=null;say('');paint()}
+function stop(){navigator.geolocation.clearWatch(watch);watch=null;follow=false;last=out=head=null;if(turn){turn=false;aim(0)}me?.remove();halo?.remove();me=halo=null;lock?.release?.();lock=null;say('');paint()}
 map.on('dragstart',()=>{if(follow){follow=false;paint()}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&watch)awake()});
-self.__map=map;
+self.__map=map;self.__heading=h=>{drawn=0;heading(h,1)};
 }
 </script>
 </body></html>

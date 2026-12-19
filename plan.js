@@ -16,7 +16,7 @@ function sun(date,lat,lon){
   const h=Math.acos(c)/RAD,noon=720-4*lon-eq-d.getTimezoneOffset();
   return{up:noon-4*h,dn:noon+4*h};
 }
-// cs : [{d,p,len,h,j,f,fj,b}] d = clé, len en m, h = départ, j = jour (0 = premier), f et fj = barrière à l'arrivée et son jour, b = [[km,heure,jour]]
+// cs : [{d,p,len,h,j,f,fj,b}] d = clé, len en m, h = départ, j = jour (0 = premier), f et fj = barrière à l'arrivée et son jour, b = [[km,heure,jour]], v = allure de base des barrières en km/h
 function build({cs,NET,INTER,teams=2,date}){
   const lat0=cs[0].p[0][0],lon0=cs[0].p[0][1],KX=M*Math.cos(lat0*RAD),xy=q=>[(q[1]-lon0)*KX,(q[0]-lat0)*M];
   const R=cs.map(c=>{
@@ -32,7 +32,7 @@ function build({cs,NET,INTER,teams=2,date}){
       const bs=[...(c.b||[]).filter(x=>x[0]>0&&x[0]*1000<c.len&&min(x[1])!==null),...(min(c.f)!==null?[[c.len/1000,c.f,c.fj]]:[])].sort((a,b)=>a[0]-b[0]);
       const P=[[0,t0+5]];for(const[km,h,j]of bs){let t=min(h)+1440*(j??c.j??0);while(t<=P.at(-1)[1])t+=1440;P.push([at(E,km*1000),t]);stops.push({d:km*1000,t})}
       est=min(c.f)===null;
-      const last=P.at(-1),end=E.at(-1);if(last[0]<end-.01)P.push([end,last[1]+(end-last[0])/VN*60]);
+      const last=P.at(-1),end=E.at(-1);if(last[0]<end-.01){const d=stops.at(-1)?.d||0;P.push([end,last[1]+(c.v?(c.len-d)/1000/c.v*60:(end-last[0])/VN*60)])}
       T1=d=>t0+at(E,d)/V1*60;
       TN=d=>{const e=at(E,d);let i=1;while(i<P.length-1&&P[i][0]<e)i++;const a=P[i-1],b=P[i];return a[1]+(b[1]-a[1])*Math.min(1,(e-a[0])/((b[0]-a[0])||1))};
     }
@@ -102,7 +102,7 @@ function build({cs,NET,INTER,teams=2,date}){
       const bits=g.flatMap(s=>s.bits);return{n:i+1,s:g,bits,dur:acc,go,end:go+acc,day,eve:go<day*1440+day0+15,len:[...g,...bits].reduce((a,s)=>a+s.b-s.a,0)}})}
   const jobs=split(teams),all=jobs.reduce((a,j)=>a+j.dur,0);
   // nombre d'équipes qui permet de tout poser le matin même
-  let best=0;for(let n=1;n<=8&&!best;n++)if(!split(n).some(j=>j.eve))best=n;
+  let best=0,one=0;for(let n=1;n<=8;n++){const J=split(n);if(!best&&!J.some(j=>j.eve))best=n;if(!one&&J.every(j=>j.dur<=540))one=n}
   const t0=Math.min(...R.map(c=>c.t0));
   // --- Débaliser : chaque tronçon part avec le dernier serre-file qui y passe
   N.forEach(n=>{if(n.v.length)n.last=n.v.reduce((a,b)=>b.tn>a.tn?b:a)});
@@ -140,13 +140,15 @@ function build({cs,NET,INTER,teams=2,date}){
   // des points voisins (moins de 80 m) sont tenus par la même personne
   const dist=(a,b)=>{const p=xy(INTER[a.i].ll),q=xy(INTER[b.i].ll);return Math.hypot(p[0]-q[0],p[1]-q[1])};
   const hold=[];for(const p of [...man].sort((a,b)=>b.score-a.score)){const h=hold.find(h=>dist(h.p[0],p)<80);h?h.p.push(p):hold.push({p:[p]})}
-  hold.forEach(h=>{h.score=Math.max(...h.p.map(p=>p.score));h.t1=Math.min(...h.p.map(p=>p.t1));h.tn=Math.max(...h.p.map(p=>p.tn));h.p.sort((a,b)=>a.n-b.n)});
+  hold.forEach(h=>{h.score=Math.max(...h.p.map(p=>p.score));h.t1=Math.min(...h.p.map(p=>p.t1));h.tn=Math.max(...h.p.map(p=>p.tn));h.p.sort((a,b)=>a.n-b.n);
+    // créneaux : on ne garde pas un poste ouvert entre deux vagues séparées de plus de 3 h
+    h.win=[];h.p.flatMap(p=>p.ps.map(x=>[x.t1-VER,x.tn])).sort((a,b)=>a[0]-b[0]).forEach(([a,b])=>{const l=h.win.at(-1);l&&a-l[1]<180?l[1]=Math.max(l[1],b):h.win.push([a,b])})});
   const net=N.reduce((a,n)=>a+(n.v.length?n.l:0),0);
   // nuit : tronçons où quelqu'un passe avant le lever ou après le coucher du soleil
   const dark=t=>{if(!S)return false;const x=((t%1440)+1440)%1440;return x<S.up||x>S.dn},span=(a,b)=>{if(b-a>=1440)return true;for(let t=a;t<b;t+=20)if(dark(t))return true;return dark(b)};
   const night=R.map((c,ci)=>{if(dark(c.t0))return{ci,k:0};for(let k=0;k<=c.len;k+=100)if(dark(c.TN(k)))return{ci,k};return null}).filter(Boolean);
   const nl=N.reduce((a,n)=>a+(n.v.some(v=>span(v.t1,v.tn))?n.l:0),0),ni=posts.filter(p=>p.ps.some(q=>span(q.t1,q.tn))).length,ten=x=>Math.ceil(x/10)*10;
-  return{R,N,jobs,best,sweep,steps,gates,posts,hold,seps,net,sum:R.reduce((a,c)=>a+c.len,0),night,S,t0,all,
+  return{R,N,jobs,best,one,sweep,steps,gates,posts,hold,seps,net,sum:R.reduce((a,c)=>a+c.len,0),night,S,t0,all,
     kit:{day:ten((net-nl)/100+(INTER.length-ni)*6),night:nl?ten(nl/50+ni*6):0,sep:seps.length,gate:gates.length*2-gates.filter(g=>g.end).length}};
 }
 return{build,hm,min,sun,AV,VER,V1,VN,VB};

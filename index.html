@@ -119,6 +119,8 @@ input:focus{outline:none;border-color:var(--ink)}
 .hz{display:flex;align-items:center;gap:8px;margin-top:10px}.hz>b{flex:none;width:72px;font-size:15px}.hz input,.hz select{flex:1;margin:0;min-height:44px}.hz select{flex:0 0 78px;padding:0 2px;font-size:14px}
 .hz input[type=time]{min-width:104px;padding:0 8px}.hs{margin-top:16px}.hs>b{font-size:15px}.hs .hz{margin-top:6px}.kmi{flex:0 0 80px;display:flex;align-items:center;gap:5px;font-size:15px}.kmi input{padding:0 8px}
 select{min-height:44px;border:1.5px solid #c9d2de;border-radius:12px;background:#fff;color:var(--ink);font:500 15px Poppins,system-ui,sans-serif}
+.hz>span:first-child:not(.kmi){flex:1;font-size:14px;color:var(--soft)}.ckl{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--ink)}.ckl input{width:24px;height:24px;min-height:0;margin:0;appearance:auto;accent-color:var(--ink);flex:none}
+.hz>.kmi input[data-h=v]{flex:0 0 64px}.hz>span+.kmi{flex:0 0 auto}.w{display:block;font-size:15px}
 /* feuille de route */
 #who{display:flex;gap:6px;margin-bottom:16px}#who button{flex:1;min-height:44px;border-radius:12px;background:#e9edf3;font-weight:700;font-size:16px}#who [aria-pressed=true]{background:var(--c);color:#fff}
 h2{font-size:22px;line-height:1.2;margin:0 0 4px}.big{display:flex;gap:22px;margin-bottom:18px;color:var(--soft)}.big b{font-size:26px;color:var(--ink);margin-right:4px}
@@ -151,6 +153,7 @@ h2{font-size:22px;line-height:1.2;margin:0 0 4px}.big{display:flex;gap:22px;marg
 <label>Nom de l’événement<input id="f-nom" autocomplete="off" maxlength="80"></label>
 <div class="two"><label>Du<input id="f-date" type="date"></label><label>Au<input id="f-fin" type="date"></label></div>
 <label>Lieu<input id="f-lieu" autocomplete="off" maxlength="60"></label>
+<label class="ckl"><input id="f-refl" type="checkbox">Toutes les balises sont réfléchissantes</label>
 <h3>Parcours</h3>
 <div id="cos"></div>
 <label class="add">Ajouter les GPX<small>Un ou plusieurs fichiers</small><input id="f-gpx" type="file" multiple></label>

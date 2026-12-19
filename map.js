@@ -91,7 +91,7 @@ const stops=L.layerGroup().addTo(map);
 function drawStops(){
   stops.clearLayers();if(map.getZoom()<(EV.tiles?13.5:12))return;const rv=[],P=(i,k)=>at(R[i],k*1000*R[i].len/R[i].tot).ll;
   COURSES.forEach((c,i)=>{if(!on.has(i))return;
-    ravs(c).forEach(k=>{const q=P(i,k);if(!rv.some(o=>map.distance(o,q)<150))rv.push(q)});
+    ravs(c).forEach(({k})=>{const q=P(i,k);if(!rv.some(o=>map.distance(o,q)<150))rv.push(q)});
     [...(c.b||[]),...(c.f?[[c.len/1000-.001,c.f]]:[])].forEach(([k,h])=>{if(k&&h)L.marker(P(i,k),{interactive:false,keyboard:false,zIndexOffset:700,icon:L.divIcon({className:'bm',iconSize:[0,0],html:`<b style="--c:${c.c}">${heure(h)}</b>`})}).addTo(stops)})});
   rv.forEach(q=>L.marker(q,{interactive:false,keyboard:false,zIndexOffset:650,icon:L.divIcon({className:'',iconSize:[28,28],html:'<div class="rv"><svg viewBox="0 0 24 24"><path d="M6 5h12l-1.6 15H7.6zM6.6 10.5h10.8"/></svg></div>'})}).addTo(stops));
 }
@@ -112,8 +112,9 @@ function list(){
     const out=oth(x=>x.a===m.a&&x.b!==m.b),inn=oth(x=>x.b===m.b&&x.a!==m.a),dir=m.s.replace('légèrement','un peu').replace(/demi-tour.*/,'demi-tour');
     if(out.length||inn.length)rows.push([k,[out.length&&`Séparation ${q(out)}`,inn.length&&`Collision ${q(inn)}`].filter(Boolean).join('<br>'),out.length?dir:'',i+1])})));
   const nb=rows.length;if(!more)rows.length=0;
-  ravs(e).forEach(k=>rows.push([k,'<b>Ravito</b>','',0]));
-  (e.b||[]).forEach(b=>b[0]&&b[1]&&rows.push([b[0]+.0002,`<b class="bh">Barrière ${heure(b[1])}</b>`,days(EV)>1?dayOf(EV,b[2]??e.j??0):'',0]));
+  const bs=(e.b||[]).filter(b=>b[0]&&b[1]),bt=b=>`<b class="bh">Barrière ${heure(b[1])}</b>`;
+  ravs(e).forEach(o=>{const b=bs.find(b=>ravAt(e,b[0])?.k===o.k);rows.push([o.k,`<b>${esc(o.n)||'Ravito'}</b>${b?'<br>'+bt(b):''}`,o.n?'ravito':'',0])});
+  bs.forEach(b=>ravAt(e,b[0])||rows.push([b[0]+.0002,bt(b),days(EV)>1?dayOf(EV,b[2]??e.j??0):'',0]));
   rows.sort((a,b)=>a[0]-b[0]);
   $('rows').innerHTML=`<h2 style="color:${c.c}">${c.n}</h2>
 <div class="big"><span><b>${k1(c.tot)}</b>km</span>${c.up==null?'':`<span><b>${c.up}</b>m D+</span><span><b>${c.dn}</b>m D−</span>`}</div>

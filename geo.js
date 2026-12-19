@@ -13,6 +13,10 @@ function parse(text){
     for(const t of all(doc,a)){const p=pts(all(t,b));if(p.length>1){const n=[...t.children].find(x=>x.localName==='name');out.push({name:n?n.textContent.trim():'',p})}}
     if(out.length)break}
   if(!out.length)throw Error('aucun tracé dans ce fichier');
+  // ravitos placés dans le fichier : nom et kilomètre du point le plus proche sur la trace
+  const wp=all(doc,'wpt').map(w=>({n:(all(w,'name')[0]?.textContent||'').trim(),q:[+w.getAttribute('lat'),+w.getAttribute('lon')]})).filter(w=>/ravit|aid ?station/i.test(w.n)&&w.q.every(Number.isFinite));
+  for(const t of out)t.w=wp.map(w=>{let d=0,b=1e9,k=0;t.p.forEach((p,i)=>{if(i)d+=step(t.p[i-1],p);const s=step(p,w.q);if(s<b-5){b=s;k=d}});
+    return{k:k/1000,b,n:w.n.replace(/ravito\w*|aid ?station/ig,'').replace(/\d+/g,'').replace(/\b[A-Z]{2,4}\b/g,'').replace(/[,;:_-]+/g,' ').replace(/\s+/g,' ').trim()}}).filter(w=>w.b<300&&w.k>.1).sort((a,b)=>a.k-b.k);
   return out;
 }
 const step=(a,b)=>hyp((b[0]-a[0])*M,(b[1]-a[1])*M*Math.cos((a[0]+b[0])/2*RAD));

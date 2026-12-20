@@ -122,12 +122,13 @@ function dessiner(EV,m){
   function bar(){
     document.querySelectorAll('#ed [data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
     $('ed').inert=busy;$('e-way').hidden=mode!=='draw'||!inFrance(map.getCenter());$('e-way').setAttribute('aria-pressed',way);$('e-un').disabled=!st.length&&!a&&!ink.length;mode==='cut'?map.dragging.disable():map.dragging.enable();$('e-ok').disabled=W===mo.W0;
-    const t=mode==='move'?(map.getZoom()<15?'Zoome':''):mode==='cut'?'Surligne':!a?'Début':'Points';$('e-st').textContent=t;$('e-st').hidden=!t;
+    const t=mode==='move'?(map.getZoom()<15?'Zoome':'+ Touche la trace'):mode==='cut'?'Surligne':!a?'Début':'Points';$('e-st').textContent=t;$('e-st').hidden=!t;
     const go=mode==='draw'&&pts.length||mode==='cut'&&ink.length;$('e-ok').hidden=!!go;$('e-end').hidden=!go;$('e-end').textContent=mode==='cut'?'Supprimer':busy?'…':'Terminer'}
-  const put=N=>{a=null;pts=[];ink=[];if(N){st.push(W);W=N}draw()};
+  const put=N=>{a=null;pts=[];ink=[];if(N){keep();W=N;H=null}draw()};
   // passages sous le doigt, parmi les parcours affichés
   const touch=(ll,px)=>[...m.on].flatMap(j=>mo.near(W[j],[ll.lat,ll.lng],px*mpp()).map(c=>({...c,j,q:mo.at(W[j],c.d)}))).sort((x,y)=>x.s-y.s).map(c=>{const n=mo.len(W[c.j]),t=Math.max(12*mpp(),3);return{...c,end:c.d<t?W[c.j][0].q:c.d>n-t?W[c.j].at(-1).q:null}});
   function tap(e){
+    if(live&&mode==='move')return add(e);
     if(!live||mode!=='draw'||busy)return;
     if(!m.on.size)return;
     if(!a){const l=touch(e.latlng,28);if(!l.length)return toast('Aucune trace ici',1500);a=l;return draw()}
@@ -145,21 +146,42 @@ function dessiner(EV,m){
       if(G.length&&inFrance(map.getCenter()))try{G=await altitudes(G,a[0].q,same?l[0].q:[...G.at(-1).slice(0,2),NaN])}catch{}
       if(same)join(l,G);else put(mo.tip(W,[...m.on],end,G,0))}
     finally{busy=false;if(live)bar()}}
-  // poignées de la portion visible, plus ou moins serrées selon le zoom
+  // Points à déplacer : H[j] = points du parcours j, dans l'ordre {d,q}. Ils ne changent que si on en ajoute un ou si on zoome.
+  // own = points ajoutés ou déplacés, toujours gardés
+  let H=null,hz=0,own=[];
+  const byD=(p,q)=>p.d-q.d;
+  function spots(j){
+    const z=mpp(),w=W[j],{x,d}=mo.geo(w),keep=new Uint8Array(w.length),s=[[0,w.length-1]];keep[0]=keep[w.length-1]=1;
+    while(s.length){const[p,q]=s.pop();let f=0,k=-1;for(let i=p+1;i<q;i++){const A=x[p],B=x[q],l=hypot(B[0]-A[0],B[1]-A[1]),e=l<.5?hypot(x[i][0]-A[0],x[i][1]-A[1]):Math.abs((B[0]-A[0])*(A[1]-x[i][1])-(A[0]-x[i][0])*(B[1]-A[1]))/l;if(e>f){f=e;k=i}}if(f>4*z){keep[k]=1;s.push([p,k],[k,q])}}
+    const n=d.at(-1),// sur un chemin partagé, les parcours ont les mêmes points
+      me=[...new Set([...own,...Object.values(H).flatMap(h=>h.map(c=>c.q))])].flatMap(q=>mo.near(w,q,1.5).map(c=>({d:c.d,q}))),h=[{d:0,q:w[0].q},...me.filter(c=>c.d>1&&c.d<n-1),{d:n,q:w.at(-1).q}].sort(byD);let last=0;
+    for(let i=1;i<w.length-1;i++)if(keep[i]&&d[i]-last>=26*z&&n-d[i]>26*z&&!me.some(c=>Math.abs(c.d-d[i])<26*z)){h.push({d:d[i],q:w[i].q});last=d[i]}
+    return h.sort(byD)}
+  // après un déplacement : les autres points restent où ils sont
+  function follow2(V,at,q){
+    for(const j of m.on){const h=H[j];if(!h||V[j]===W[j])continue;const D=mo.len(W[j])-mo.len(V[j]),n=mo.len(W[j]);
+      const l=h.flatMap(c=>{const g=c.d>at?c.d+D:c.d,k=mo.near(W[j],c.q,1.5).sort((x,y)=>Math.abs(x.d-g)-Math.abs(y.d-g))[0];return k?[{d:k.d,q:c.q}]:[]});
+      mo.near(W[j],q,1.5).forEach(k=>l.some(c=>Math.abs(c.d-k.d)<1)||l.push({d:k.d,q}));
+      if(!l.some(c=>c.d<1))l.push({d:0,q:W[j][0].q});if(!l.some(c=>c.d>n-1))l.push({d:n,q:W[j].at(-1).q});H[j]=l.sort(byD)}}
   function handles(){
     pins.clearLayers();if(!live||mode!=='move'||map.getZoom()<15)return;
-    const z=mpp(),v=map.getBounds(),seen=[];
-    for(const j of m.on){const w=W[j],{x,d}=mo.geo(w),keep=new Uint8Array(w.length),s=[[0,w.length-1]];keep[0]=keep[w.length-1]=1;
-      while(s.length){const[p,q]=s.pop();let f=0,k=-1;for(let i=p+1;i<q;i++){const A=x[p],B=x[q],l=hypot(B[0]-A[0],B[1]-A[1]),e=l<.5?hypot(x[i][0]-A[0],x[i][1]-A[1]):Math.abs((B[0]-A[0])*(A[1]-x[i][1])-(A[0]-x[i][0])*(B[1]-A[1]))/l;if(e>f){f=e;k=i}}if(f>4*z){keep[k]=1;s.push([p,k],[k,q])}}
-      const h=[];for(let i=0;i<w.length;i++)if(keep[i]){const g=h.length?d[i]-h.at(-1):0;if(h.length&&g<26*z&&i<w.length-1)continue;for(let n=Math.ceil(g/(110*z)),t=1;t<n;t++)h.push(d[i]-g*(1-t/n));h.push(d[i])}
-      h.forEach((D,i)=>{const q=mo.at(w,D);if(!v.contains([q[0],q[1]]))return;const c=map.latLngToContainerPoint([q[0],q[1]]);if(seen.some(s=>s.distanceTo(c)<24))return;seen.push(c);
-        const p=h[i-1]??null,n=h[i+1]??null,k=L.marker([q[0],q[1]],{draggable:true,autoPan:false,keyboard:false,zIndexOffset:9500,icon:L.divIcon({className:'hd',iconSize:[40,40],html:'<i></i>'})}).addTo(pins);
+    if(!H||Math.abs(hz-map.getZoom())>.3){H={};hz=map.getZoom()}
+    const v=map.getBounds(),seen=[];
+    for(const j of m.on){const w=W[j],h=H[j]??=spots(j);
+      h.forEach(({d:D,q},i)=>{if(!v.contains([q[0],q[1]]))return;const c=map.latLngToContainerPoint([q[0],q[1]]),mine=own.includes(q);if(seen.some(s=>s.distanceTo(c)<3))return;seen.push(c);
+        const p=h[i-1]?.d??null,n=h[i+1]?.d??null,k=L.marker([q[0],q[1]],{draggable:true,autoPan:false,keyboard:false,zIndexOffset:9500+(mine?500:0),icon:L.divIcon({className:'hd',iconSize:[40,40],html:'<i></i>'})}).addTo(pins);
         const g=()=>{const t=k.getLatLng();return[t.lat,t.lng]};
         k.on('drag',()=>{tmp.clearLayers();const l=[p===null?null:mo.at(w,p),g(),n===null?null:mo.at(w,n)].filter(Boolean);L.polyline(LL(l),o({color:'#fff',weight:8})).addTo(tmp);L.polyline(LL(l),o({color:INK,weight:4})).addTo(tmp)});
-        k.on('dragend',()=>put(p===null||n===null?mo.tip(W,[...m.on],q,[g()],Math.abs((p??n)-D)):mo.swap(W,[...m.on],j,p,n,[g()])))})}}
+        k.on('dragend',()=>{const u=g(),V=W,N=p===null||n===null?mo.tip(W,[...m.on],q,[u],Math.abs((p??n)-D)):mo.swap(W,[...m.on],j,p,n,[u]);if(!N)return draw();
+          keep();W=N;own=[...own.filter(x=>x!==q),u];follow2(V,D,u);draw()})})}}
+  // toucher la trace ajoute un point à cet endroit
+  function add(e){
+    if(map.getZoom()<15)return;const l=touch(e.latlng,24);if(!l.length)return;const q=l[0].q.slice(0,2);
+    keep();own=[...own,q];for(const j of m.on){const h=H[j]??=spots(j);mo.near(W[j],q,1.5).forEach(c=>h.some(x=>Math.abs(x.d-c.d)<.5)||h.push({d:c.d,q}));h.sort(byD)}draw()}
+  const keep=()=>st.push({W,own,H:H&&Object.fromEntries(Object.entries(H).map(([j,h])=>[j,[...h]]))});
   const hypot=Math.hypot;
   function open(ll,only){
-    live=true;W=mo.W0;st.length=0;a=null;pts=[];ink=[];pen=null;mode='draw';m.enter();$('carte').classList.add('edit');$('ed').hidden=$('e-st').hidden=false;
+    live=true;H=null;own=[];W=mo.W0;st.length=0;a=null;pts=[];ink=[];pen=null;mode='draw';m.enter();$('carte').classList.add('edit');$('ed').hidden=$('e-st').hidden=false;
     [base,tmp,pins].forEach(g=>g.addTo(map));map.doubleClickZoom.disable();map.on('click',tap);const C=map.getContainer();Object.entries(pad).forEach(([k,f])=>C.addEventListener(k,f,{passive:false}));map.on('moveend zoomend',view);
     if(only!=null){m.on.clear();m.on.add(only)}else EV.cs.forEach((_,i)=>m.on.add(i));m.update();
     ll?map.setView(ll,18,{animate:false}):map.fitBounds(L.latLngBounds(LL(W[only??0].map(x=>x.q))),{padding:[24,24],animate:false});draw()}
@@ -167,8 +189,8 @@ function dessiner(EV,m){
   function shut(){live=false;map.off('click',tap);const C=map.getContainer();Object.entries(pad).forEach(([k,f])=>C.removeEventListener(k,f));map.dragging.enable();map.off('moveend zoomend',view);map.doubleClickZoom.enable();[base,tmp,pins].forEach(g=>{g.clearLayers();g.remove()});$('carte').classList.remove('edit');$('ed').hidden=$('e-st').hidden=true;m.leave()}
   $('ed').onclick=e=>{const b=e.target.closest('button');if(!b)return;
     if(b.id==='e-way'){way=!way;return bar()}
-    if(b.dataset.m){mode=b.dataset.m;a=null;pts=[];ink=[];return draw()}
-    if(b.id==='e-un'){if(ink.length)ink.pop();else if(pts.length)pts=pts.slice(0,-1);else if(a)a=null;else if(st.length)W=st.pop();return draw()}
+    if(b.dataset.m){mode=b.dataset.m;H=null;a=null;pts=[];ink=[];return draw()}
+    if(b.id==='e-un'){if(ink.length)ink.pop();else if(pts.length)pts=pts.slice(0,-1);else if(a)a=null;else if(st.length)({W,own,H}=st.pop());return draw()}
     if(b.id==='e-end')return mode==='cut'?wipe():finish();
     if(b.id==='e-x'){if(W!==mo.W0&&!confirm('Abandonner les modifications ?'))return;return shut()}
     if(b.id==='e-ok'){const N={};W.forEach((w,i)=>{if(w===mo.W0[i])return;const c=EV.cs[i];N[i]={p:DESSIN.rebuild(w,c,EV.tr.cs[i].p),len:Math.round(c.len+mo.len(w)-mo.len(mo.W0[i]))}});const c=map.getCenter();EV.tr.put(N,[c.lat,c.lng,map.getZoom()])}};

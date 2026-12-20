@@ -31,7 +31,7 @@ function unpack(s){const p=[],a=[0,0,0];let i=0;while(i<s.length){for(let k=0;k<
 function check(e){
   const J=j=>Number.isInteger(j)&&j>=0&&j<7?j:null,HH=h=>/^\d\d:\d\d$/.test(h)?h:'',t=(v,n)=>String(v??'').slice(0,n),num=v=>Number.isFinite(v)?v:null;
   if(!e||!/^[a-z0-9]{4,20}$/.test(e.id)||!Array.isArray(e.cs)||!e.cs.length)throw Error('événement invalide');
-  return{id:e.id,refl:!!e.refl,rev:e.rev>1&&e.rev<4?e.rev:1,msg:(Array.isArray(e.msg)?e.msg:[]).slice(0,40).map(m=>t(m,240).trim()).filter(Boolean),src:/^[a-z0-9]{4,20}$/.test(e.src)?e.src:'',teams:Number.isInteger(e.teams)?Math.max(1,Math.min(8,e.teams)):2,nom:t(e.nom,80),lieu:t(e.lieu,60),date:ISO.test(e.date)?e.date:'',fin:ISO.test(e.fin)?e.fin:'',cs:e.cs.slice(0,20).map((c,i)=>{
+  return{id:e.id,refl:!!e.refl,rev:e.rev>1&&e.rev<4?e.rev:1,msg:(Array.isArray(e.msg)?e.msg:[]).slice(0,40).map(m=>t(m,240).trim()).filter(Boolean),src:/^[a-z0-9]{4,20}$/.test(e.src)?e.src:'',teams:Number.isInteger(e.teams)&&e.teams>0?Math.min(15,e.teams):null,nom:t(e.nom,80),lieu:t(e.lieu,60),date:ISO.test(e.date)?e.date:'',fin:ISO.test(e.fin)?e.fin:'',cs:e.cs.slice(0,20).map((c,i)=>{
     const p=typeof c.p==='string'?unpack(c.p):c.p;
     if(!Array.isArray(p)||p.length<2||!p.every(q=>q.length===3&&q.every(Number.isFinite)&&Math.abs(q[0])<=85&&Math.abs(q[1])<=180))throw Error('tracé invalide');
     return{n:t(c.n,60),c:/^#[0-9a-f]{6}$/i.test(c.c)?c.c:COL[i%COL.length],h:/^\d\d:\d\d$/.test(c.h)?c.h:'',r:t(c.r,200),v:c.v>0&&c.v<20?c.v:null,j:J(c.j)??0,f:HH(c.f),fj:J(c.fj),fe:c.fe?1:0,b:(Array.isArray(c.b)?c.b:[]).slice(0,20).map(x=>[num(x?.[0]),HH(x?.[1]),J(x?.[2]),x?.[3]?1:0]),p,len:num(c.len)||1,up:num(c.up),dn:num(c.dn),hi:num(c.hi),lo:num(c.lo)}})};
@@ -145,7 +145,7 @@ async function cassis(){
   $('carte').hidden=false;await Promise.all([script('data.js'),script('net.js')]);
   const K={Jonction:'Collision','Séparation et jonction':'Séparation et collision'};
   let o={};try{o=JSON.parse(localStorage.getItem('plan:cassis'))||{}}catch{}
-  const E={id:'cassis',teams:o.teams||4,msg:o.msg||[],nom:'Trail de Noël',lieu:'Cassis',date:'2026-12-19',tiles:HI,NET,INTER:INTER.map(x=>({...x,k:K[x.k]||x.k})),
+  const E={id:'cassis',teams:o.teams||null,msg:o.msg||[],nom:'Trail de Noël',lieu:'Cassis',date:'2026-12-19',tiles:HI,NET,INTER:INTER.map(x=>({...x,k:K[x.k]||x.k})),
     cs:COURSES.map((c,i)=>({...c,h:c.h.replace('h',':'),j:0,f:'',b:[],len:GEO.measure(c.p).len,...(o.cs?.[i]?.h!==undefined?o.cs[i]:{}),lab:c.d,up:+c.dp,dn:GEO.measure(c.p).dn,hi:Math.max(...c.p.map(p=>p[2])),lo:Math.min(...c.p.map(p=>p[2]))}))};
   E.save=()=>{try{localStorage.setItem('plan:cassis',JSON.stringify({teams:E.teams,msg:E.msg,cs:E.cs.map(c=>({h:c.h,r:c.r,f:c.f,fe:c.fe,b:c.b,v:c.v}))}))}catch{}};openMap(E);
   $('share').onclick=()=>share('Trail de Noël',location.origin+location.pathname+'#cassis');

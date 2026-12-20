@@ -61,6 +61,13 @@ function home(){
   const row=(id,nom,sub,ds,own)=>`<div class="ev"><a href="#${id}"><b>${esc(nom)}</b><small>${esc(sub)}</small><span class="ds">${ds.map(([l,c])=>`<em style="--c:${c}">${l} km</em>`).join('')}</span></a>${own?ib('sh','Partager',own)+ib('ed','Modifier',own)+ib('rm','Supprimer',own):''}</div>`;
   $('evs').innerHTML=STORE.all().map(e=>{const l=labels(e.cs);return row('ev-'+e.id,e.nom,[e.lieu,dates(e)].filter(Boolean).join(', '),e.cs.map((c,i)=>[l[i],c.c]),e.id)}).join('')
     +row('cassis','Trail de Noël','Cassis, 19 décembre 2026',[['21',COL[0]],['15',COL[1]],['10',COL[2]],['9,5',COL[3]]]);
+  // L'app ajoutée à l'écran d'accueil a sa propre mémoire et pas de barre d'adresse : on y colle le lien de partage
+  $('paste').onclick=async()=>{
+    const ex=s=>/#(p=[zj][\w-]+|import-[a-z0-9-]+)/.exec(String(s||''))?.[1];let h;
+    try{h=ex(await navigator.clipboard.readText())}catch{}
+    if(!h){const t=prompt('Colle ici le lien de partage');if(t===null)return;h=ex(t)}
+    if(!h)return toast('Ce n’est pas un lien de partage TraceTeam');
+    location.hash=h};
   $('evs').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const ev=STORE.get(b.dataset.id);
     if(b.dataset.a==='ed')location.hash='edit-'+b.dataset.id;
     if(b.dataset.a==='rm'&&confirm(`Supprimer « ${ev?.nom||'cet événement'} » de ce téléphone ?`)){STORE.del(b.dataset.id);home()}
@@ -186,5 +193,5 @@ async function known(e){
   if(h==='cassis')return cassis();
   const m=/^(ev|edit)-([a-z0-9]+)$/.exec(h),e=m&&STORE.get(m[2]);
   if(e)return m[1]==='ev'?show(e):form(e);
-  home();if(m)toast('Cet événement n’est pas sur ce téléphone.');
+  home();if(m)toast('Cet événement n’est pas ici. Importe-le avec son lien de partage.',7000);
 })();

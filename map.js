@@ -9,7 +9,7 @@ function basemap(map,c){
   :L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© les contributeurs d’OpenStreetMap'}).addTo(map)}
 function openMap(EV){
 const COURSES=EV.cs,NET=EV.NET,INTER=EV.INTER,lat0=COURSES[0].p[0][0];
-$('event').innerHTML=`<b>${esc(EV.nom)}</b><i>${esc([EV.lieu,dates(EV,'short')].filter(Boolean).join(', '))}</i>`;document.title=`${EV.nom} · TraceTeam`;
+$('event').innerHTML=`<b>${esc(EV.nom)}</b>`;document.title=`${EV.nom} · TraceTeam`;
 const full=L.latLngBounds(COURSES.flatMap(c=>c.p.map(p=>[p[0],p[1]])));
 const map=L.map('map',{center:full.getCenter(),zoom:13,rotate:true,rotateControl:false,touchRotate:false,shiftKeyRotate:false,zoomControl:false,minZoom:EV.tiles?12.5:5,maxZoom:19,zoomSnap:EV.tiles?.5:1,maxBounds:EV.tiles?[[43.165,5.48],[43.275,5.612]]:full.pad(1.5),maxBoundsViscosity:.8});
 L.control.zoom({position:'topright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(map);
@@ -115,11 +115,10 @@ function list(){
     if(out.length||inn.length)rows.push([k,[out.length&&`Séparation ${q(out)}`,inn.length&&`Collision ${q(inn)}`].filter(Boolean).join('<br>'),out.length?dir:'',i+1])})));
   const nb=rows.length;if(!more)rows.length=0;
   const bs=(e.b||[]).filter(b=>b[0]&&b[1]),bt=b=>`<b class="bh">Barrière ${ap(b[3])}${heure(b[1])}</b>`;
-  ravs(e).forEach(o=>{const b=bs.find(b=>ravAt(e,b[0])?.k===o.k);rows.push([o.k,`<b>${esc(o.n)||'Ravito'}</b>${b?'<br>'+bt(b):''}`,o.n?'ravito':'',0])});
+  ravs(e).forEach(o=>{const b=bs.find(b=>ravAt(e,b[0])?.k===o.k);rows.push([o.k,`<b>${esc(o.n)||'Ravito'}</b>`,b?bt(b):o.n?'ravito':'',0])});
   bs.forEach(b=>ravAt(e,b[0])||rows.push([b[0]+.0002,bt(b),days(EV)>1?dayOf(EV,b[2]??e.j??0):'',0]));
   rows.sort((a,b)=>a[0]-b[0]);
-  $('rows').innerHTML=`<h2 style="color:${c.c}">${c.n}</h2>
-<div class="big"><span><b>${k1(c.tot)}</b>km</span>${c.up==null?'':`<span><b>${c.up}</b>m D+</span><span><b>${c.dn}</b>m D−</span>`}</div>
+  $('rows').innerHTML=`<h2 style="color:${c.c}">${c.n}</h2><div class="big"><span><b>${k1(c.tot)}</b>km</span>${c.up==null?'':`<span><b>${c.up}</b>m D+</span><span><b>${c.dn}</b>m D−</span>`}</div>
 <ul class="way" style="--c:${c.c}"><li class="e"><b>0</b><span><b>Départ${e.h?' '+heure(e.h):''}</b></span>${days(EV)>1?`<small>${dayOf(EV,e.j||0)}</small>`:''}</li>
 ${rows.map(([k,t,d,n])=>`<li ${n?`data-n="${n}" tabindex="0" role="button"`:''}><b>${fr(k.toFixed(1))}</b><span>${t}</span><small>${d}</small></li>`).join('')}
 <li class="e"><b>${k1(c.tot)}</b><span><b>Arrivée</b>${e.f?` <b class="bh">Barrière ${ap(e.fe)}${heure(e.f)}</b>`:''}</span></li></ul>${nb?`<button id="more">${more?'Masquer':'Voir'} les ${nb} séparations et collisions</button>`:''}`;
@@ -148,7 +147,7 @@ function decorate(){
         if(!view.contains(p.ll))continue;
         L.marker(p.ll,{pane:'neta',interactive:false,keyboard:false,zIndexOffset:9000,icon:L.divIcon({className:'ar',iconSize:[s+1,s+1],html:`<svg width="${s+1}" height="${s+1}" viewBox="0 0 10 10" style="transform:rotate(calc(${ang}deg + var(--b,0deg)))"><path d="M3.2 1.8 6.8 5 3.2 8.2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`})}).addTo(arrows)}});
     return}
-  const c=R[sel],step=z<13.5?2:1;
+  const c=R[sel],step=[1,2,5,10,20].find(k=>k*1000>90*mpp)||20;
   for(let k=step;k*1000<c.len;k+=step){const p=at(c,k*1000);if(!view.contains(p.ll))continue;
     // un kilomètre qui tombe sur un rond de séparation est décalé au-dessus
     const q=map.latLngToContainerPoint(p.ll),hit=INTER.some(s=>s.m.some(m=>m.c[c.d])&&map.latLngToContainerPoint(s.ll).distanceTo(q)<24);
@@ -174,13 +173,12 @@ $('prof').addEventListener('pointerdown',e=>{try{$('prof').setPointerCapture(e.p
 $('prof').addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)scrub(e)});
 function update(){
   sel=on.size===1?[...on][0]:-1;if(dot){dot.remove();dot=null}
-  $('all').innerHTML=on.size?'Tout<small>masquer</small>':'Tout<small>afficher</small>';
+  $('all').textContent='Tout';$('all').setAttribute('aria-pressed',on.size===R.length);
   R.forEach((c,i)=>$('p'+i).setAttribute('aria-pressed',on.has(i)));
-  $('info').innerHTML=sel>=0?resume(R[sel]):!on.size?'<b>Aucun parcours affiché</b><p>Touche une distance pour l’afficher.</p>':'';$('info').hidden=on.size>1;
+  $('info').innerHTML=sel>=0?resume(R[sel]):!on.size?'<b>Aucun parcours affiché</b>':'';$('info').hidden=on.size>1;
   map.closePopup();profile();map.invalidateSize({animate:false,pan:false});widths();decorate();drawSplits();
 }
-const tick='<svg class="tk" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M4.6 8.2 7 10.6 11.4 5.8"/></svg>';
-$('tabs').innerHTML='<button id="all" style="--c:#12233f"></button>'+R.map((c,i)=>`<button id="p${i}" style="--c:${c.c}" aria-label="${c.n}, ${c.lab} km">${tick}<span>${c.lab}<small>km</small></span></button>`).join('');
+$('tabs').innerHTML='<button id="all" style="--c:#12233f"></button>'+R.map((c,i)=>`<button id="p${i}" style="--c:${c.c}" aria-label="${c.n}, ${c.lab} km">${c.lab}</button>`).join('');
 $('all').hidden=R.length<2;
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
   if(b.id==='all'){if(on.size)on.clear();else R.forEach((_,i)=>on.add(i))}

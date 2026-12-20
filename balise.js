@@ -16,9 +16,11 @@ function baliser(EV,ctx){
   const dd=t=>Math.floor(Math.round(t)/1440),H=(t,ref)=>(dd(t)!==dd(ref)?wd(dd(t))+' ':'')+PLAN.hm(t);
   // un lieu plutôt qu'un kilomètre, quand il y en a un
   const at0=(i,d)=>{const c=C(i);if(d<200)return'Départ';if(d>c.len-200)return'Arrivée';const o=ravs(c).find(o=>o.n&&Math.abs(o.k*1000-d)<400);return o?esc(o.n):'km '+km(d)};
-  const way=(i,a,z)=>`<span class="wy">${chip(i)} ${at0(i,a)} → ${at0(i,z)}</span>`;
+  const way=(i,a,z)=>`<span class="wy">${chip(i)} ${at0(i,a)} → ${at0(i,a).startsWith('km ')?at0(i,z).replace('km ',''):at0(i,z)}</span>`;
+  // une ligne : à gauche quoi, à droite combien ou jusqu'à quand
+  const ln=(a,b)=>`<span class="ln">${a}${b?`<i>${b}</i>`:''}</span>`;
   // chronologie : actions (on coche, on touche pour voir la carte) et repères, rangés par jour puis par heure
-  const act=(t,title,body,see,key,o={})=>({t,o:1,h:`<li class="a${o.bad?' bad':''}"><time>${o.ap||''}${PLAN.hm(t)}</time><button class="go3" data-see="${see}"><b>${title}</b>${body}</button>${key?`<button class="ck" data-k="${key}" aria-label="Fait" aria-pressed="${!!fait[key]}"><i></i></button>`:''}</li>`});
+  const act=(t,title,body,see,key,o={})=>({t,o:1,h:`<li class="a${o.bad?' bad':''}"><time>${o.ap||''}${PLAN.hm(t)}</time><button class="go3" data-see="${see}">${ln(`<b>${title}</b>`,o.r)}${body}</button>${key?`<button class="ck" data-k="${key}" aria-label="Fait" aria-pressed="${!!fait[key]}"><i></i></button>`:''}</li>`});
   const rep=(t,txt,k='')=>({t,o:0,h:`<li class="m ${k}"><time>${PLAN.hm(t)}</time><span>${txt}</span></li>`});
   const line=l=>{const g=new Map();l.sort((a,b)=>a.t-b.t||a.o-b.o).forEach(x=>{const d=dd(x.t);g.has(d)?g.get(d).push(x):g.set(d,[x])});
     return[...g].map(([d,x])=>`<h3 class="dy">${day(d).replace(/^./,c=>c.toUpperCase())}</h3><ol class="tl">${x.map(x=>x.h).join('')}</ol>`).join('')};
@@ -33,15 +35,15 @@ function baliser(EV,ctx){
         // la veille : départ à 8 h (ou au lever du jour) ; le matin même : dernier quart d'heure possible
         const nd=j.dur>540&&!P.eveN?Math.ceil(j.dur/480):1;let st=j.eve?(j.day-nd)*1440+sun:Math.floor(j.go/15)*15;if(P.rules.pmin>st&&j.eve)st=P.rules.pmin;
         const w=[];j.s.forEach(s=>{const x=w.at(-1);if(x&&x[0]===s.ci){if(s.a-x[2]>=1500)x[3]++;x[2]=s.b}else w.push([s.ci,s.a,s.b,1])});
-        return act(st,'Binôme '+j.n,w.map(x=>way(...x).replace('</span>',x[3]>1?` <small>(${x[3]} morceaux)</small></span>`:'</span>')).join('')+sm(`${km(j.len)} km · ${nd>1?nd+' jours':'fini vers '+H(Math.ceil((st+j.dur)/15)*15,st)}${j.signs.length?` · ${j.signs.length} panneau${j.signs.length>1?'x':''} barrière`:''}`)+here('pose',[...j.s,...j.bits]),'j'+i,'p'+j.s.map(s=>s.ci+':'+Math.round(s.a/100)+'-'+Math.round(s.b/100)).join('_'),{bad:!j.ok})});
+        return act(st,'Binôme '+j.n,w.map((x,k)=>ln(way(...x),k?'':nd>1?nd+' jours':'fin '+H(Math.ceil((st+j.dur)/15)*15,st))).join('')+(j.signs.length?sm(`${j.signs.length} panneau${j.signs.length>1?'x':''} barrière`):'')+here('pose',[...j.s,...j.bits]),'j'+i,'p'+j.s.map(s=>s.ci+':'+Math.round(s.a/100)+'-'+Math.round(s.b/100)).join('_'),{bad:!j.ok,r:km(j.len)+' km'})});
       [...new Set(P.R.map(c=>dd(c.t0)))].forEach(d=>{const f=Math.min(...P.R.filter(c=>dd(c.t0)===d).map(c=>c.t0));l.push(rep(f-PLAN.AV,'<b>Tout est en place</b>','g'))});
       return`<div class="hero"><b>${n} binôme${n>1?'s':''}</b><span>${n*2} personnes</span></div>
 ${P.rules.pmin!==undefined?(P.jobs.every(j=>j.ok)?'':warn(`Pose dès ${T(P.rules.pmin)} : ${P.fit?`il faut ${P.fit} binômes.`:'impossible, même à 15 binômes.'}`)):''}${head('pose')}
 ${line([...l,...starts()])}
-<p class="nb"><b>À emporter</b><br>${P.kit.day+P.kit.night} balises${EV.refl?' réfléchissantes':P.kit.night?`, dont ${P.kit.night} réfléchissantes`:''}<br>${P.kit.sep} panneaux de séparation${P.kit.gate?`<br>${P.kit.gate} panneaux de barrière horaire`:''}</p>`},
+<div class="em"><b>À emporter</b>${ln('Balises'+(EV.refl?' réfléchissantes':''),P.kit.day+P.kit.night)}${!EV.refl&&P.kit.night?ln('dont réfléchissantes',P.kit.night):''}${ln('Panneaux séparation',P.kit.sep)}${P.kit.gate?ln('Panneaux barrière',P.kit.gate):''}</div>`},
     retire(){
-      const l=P.steps.map((s,i)=>{const o=s.off,kp=s.keep.reduce((a,k)=>a+k.b-k.a,0),e=s.end?`fini ${s.est?'vers ':''}${H(s.t,s.t0)}`:`fini ${H(s.t,s.t0)}`;
-        return act(s.t0,'Binôme '+String.fromCharCode(64+s.duo),way(s.ci,o[0].a,o.at(-1).b)+sm(`${km(s.len)} km à retirer · ${e}`)+(s.who.length&&kp>=300?`<small class="kp">Laisser ${km(kp)} km : ${s.who.map(chip).join(' ')}</small>`:'')+here('retire',o.map(o=>({ci:s.ci,a:o.a,b:o.b}))),'s'+i,`r${s.ci}:${Math.round(s.a)}-${Math.round(s.b)}`,{bad:s.late})});
+      const l=P.steps.map((s,i)=>{const o=s.off,kp=s.keep.reduce((a,k)=>a+k.b-k.a,0),e='fin '+(s.est?'≈ ':'')+H(s.t,s.t0);
+        return act(s.t0,'Binôme '+String.fromCharCode(64+s.duo),ln(way(s.ci,o[0].a,o.at(-1).b),e)+(s.who.length&&kp>=300?`<small class="kp">Laisser ${km(kp)} km : ${s.who.map(chip).join(' ')}</small>`:'')+here('retire',o.map(o=>({ci:s.ci,a:o.a,b:o.b}))),'s'+i,`r${s.ci}:${Math.round(s.a)}-${Math.round(s.b)}`,{bad:s.late,r:km(s.len)+' km'})});
       const n=P.steps.filter(s=>s.late).length;
       return`<div class="hero"><b>${P.duos} binôme${P.duos>1?'s':''}</b><span>${P.duos*2} personnes</span></div>
 ${P.rules.rmax!==undefined?(n?warn(`À finir pour ${T(P.rules.rmax)} : ${n} action${n>1?'s':''} en retard`):''):''}${head('retire')}
@@ -49,13 +51,13 @@ ${line([...l,...starts(),...gates()])}`},
     poste(){
       // un message « à surveiller » avec un lieu devient un poste
       const ms=N.map((o,i)=>({o,i})).filter(({o})=>o.spots.length&&o.steps.length===1&&o.steps[0]==='poste'),l=[];
-      ms.forEach(({o,i})=>{const w=P.when(o.spots);w.win.forEach(([a,z])=>l.push(act(a,esc(o.text),sm(`jusqu’à ${H(z,a)} · ${w.who.map(chip).join(' ')}`),'m'+i,`q${o.text.slice(0,30)}${dd(a)}`.replace(/["<>&]/g,''))))});
-      P.gates.filter(g=>!g.end||!g.x).forEach((g)=>l.push(act(g.t1,`<span class="bh">Barrière ${at0(g.ci,g.d)}</span>`,`<span class="wy">${chip(g.ci)} ferme à ${H(g.t,g.t1)}</span>`,'g'+P.gates.indexOf(g),`b${g.ci}:${Math.round(g.d)}`)));
+      ms.forEach(({o,i})=>{const w=P.when(o.spots);w.win.forEach(([a,z])=>l.push(act(a,esc(o.text),`<span class="wy">${w.who.map(chip).join(' ')}</span>`,'m'+i,`q${o.text.slice(0,30)}${dd(a)}`.replace(/["<>&]/g,''),{r:'fin '+H(z,a)})))});
+      P.gates.filter(g=>!g.end||!g.x).forEach((g)=>l.push(act(g.t1,`<span class="bh">Barrière ${at0(g.ci,g.d)}</span> ${chip(g.ci)}`,'','g'+P.gates.indexOf(g),`b${g.ci}:${Math.round(g.d)}`,{r:'fin '+H(g.t,g.t1)})));
       // à chaque carrefour : qui va où, pendant ce créneau
       P.hold.forEach(h=>h.win.forEach(([a,z])=>{const ti=h.p.map(p=>'n° '+p.n).join(' et '),nm=EV.INTER[h.p[0].i].t;
         const dir=h.p.map(p=>{const m=new Map();p.ps.filter(x=>x.t1>=a&&x.tn<=z+1).sort((x,y)=>x.k-y.k).forEach(x=>{const s=x.s.replace('légèrement','un peu'),o=m.get(x.ci)||m.set(x.ci,[]).get(x.ci);o.at(-1)!==s&&o.push(s)});
-          const g=new Map();m.forEach((s,ci)=>{const k=s.join(', puis ');g.has(k)?g.get(k).push(ci):g.set(k,[ci])});return(h.p.length>1?sm('n° '+p.n):'')+[...g].map(([k,cs])=>`<span class="wy">${cs.map(chip).join(' ')} ${k}</span>`).join('')}).join('');
-        l.push(act(a,nm?`${nm}`:'Carrefour '+ti,dir+sm(`${nm?ti+' · ':''}jusqu’à ${H(z,a)}`),'n'+h.p[0].n,`q${h.p[0].n}:${dd(a)}`))}));
+          const g=new Map();m.forEach((s,ci)=>{const k=s.join(', puis ');g.has(k)?g.get(k).push(ci):g.set(k,[ci])});return`<span class="dr">${h.p.length>1?`<span>n° ${p.n}</span>`:''}${[...g].map(([k,cs])=>`<span>${cs.map(chip).join(' ')} ${k}</span>`).join('')}</span>`}).join('');
+        l.push(act(a,nm?`${nm}`:'Carrefour '+ti,dir,'n'+h.p[0].n,`q${h.p[0].n}:${dd(a)}`,{r:'fin '+H(z,a)}))}));
       const ng=P.gates.filter(g=>!g.end||!g.x).length;
       return`<div class="hero"><b>${P.hold.length+ng+ms.length} postes</b><span>${P.hold.length} carrefours${ng?`, ${ng} barrière${ng>1?'s':''}`:''}${ms.length?`, ${ms.length} consigne${ms.length>1?'s':''}`:''}</span></div>${head('poste')}
 ${line([...l,...starts()])}<button class="lk" data-in="msg">+ Ajouter un poste</button>`},
@@ -80,7 +82,7 @@ ${N.length?N.map((o,i)=>`<div class="li"><button class="go2" data-ed="${i}"><b c
   }
   const draw=()=>{calc();if(P.missing)open??='heure';const d=open!==null;$('p-tabs').hidden=d;
     const ng=EV.cs.reduce((a,c)=>a+(c.b||[]).filter(b=>b[0]&&b[1]).length+(c.f?1:0),0);
-    $('p-in').hidden=d;if(!d)$('p-in').innerHTML=`<b>Mes infos</b><span>${P.teams*2} personnes, ${ng||'aucune'} barrière${ng>1?'s':''}${N.length?`, ${N.length} consigne${N.length>1?'s':''}`:''}</span><i>Modifier</i>`;
+    $('p-in').hidden=d;if(!d)$('p-in').innerHTML=`<b>Mes infos</b><span>${P.teams*2} pers. · ${ng} barrière${ng>1?'s':''} · ${N.length} consigne${N.length>1?'s':''}</span>`;
     [...$('p-tabs').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===tab));body.innerHTML=V[d?'data':tab]()};
   const see=k=>{const i=+k.slice(1);ctx.tool('map');
     if(k[0]==='m'){const s=N[i].spots[0];return ctx.at(s.ci,(s.a+s.b)/2)}if(k[0]==='n'){ctx.at(0,0);return ctx.go(i)}if(k[0]==='g'||k[0]==='e')return ctx.at(P.gates[i].ci,P.gates[i].d);

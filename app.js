@@ -58,9 +58,9 @@ const IC={ed:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',rm:'<path d="M5 7h14M10 7V4h4
 const ib=(k,a,id)=>`<button class="ib" data-a="${k}" data-id="${id}" aria-label="${a}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></button>`;
 function home(){
   $('home').hidden=false;
-  const row=(id,nom,sub,ds,own)=>`<div class="ev"><a href="#${id}"><b>${esc(nom)}</b><small>${esc(sub)}</small><span class="ds">${ds.map(([l,c])=>`<em style="--c:${c}">${l} km</em>`).join('')}</span></a>${own?ib('sh','Partager',own)+ib('ed','Modifier',own)+ib('rm','Supprimer',own):''}</div>`;
-  $('evs').innerHTML=STORE.all().map(e=>{const l=labels(e.cs);return row('ev-'+e.id,e.nom,[e.lieu,dates(e)].filter(Boolean).join(', '),e.cs.map((c,i)=>[l[i],c.c]),e.id)}).join('')
-    +row('cassis','Trail de Noël','Cassis, 19 décembre 2026',[['21',COL[0]],['15',COL[1]],['10',COL[2]],['9,5',COL[3]]]);
+  const row=(id,nom,sub,ds,own)=>`<div class="ev"><a class="l1" href="#${id}"><b>${esc(nom)}</b><span>${esc(sub)}</span></a><div class="l2"><a href="#${id}" tabindex="-1" aria-hidden="true"><span class="ds">${ds.map(([l,c])=>`<em style="--c:${c}">${l}</em>`).join('')}</span></a>${own?ib('sh','Partager',own)+ib('ed','Modifier',own)+ib('rm','Supprimer',own):''}</div></div>`;
+  $('evs').innerHTML=STORE.all().map(e=>{const l=labels(e.cs);return row('ev-'+e.id,e.nom,dates(e,'short'),e.cs.map((c,i)=>[l[i],c.c]),e.id)}).join('')
+    +row('cassis','Trail de Noël','19 déc. 2026',[['21',COL[0]],['15',COL[1]],['10',COL[2]],['9,5',COL[3]]]);
   // L'app ajoutée à l'écran d'accueil a sa propre mémoire et pas de barre d'adresse : on y colle le lien de partage
   $('paste').onclick=async()=>{
     const ex=s=>/#(p=[zj][\w-]+|import-[a-z0-9-]+)/.exec(String(s||''))?.[1];let h;

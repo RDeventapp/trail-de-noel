@@ -14,7 +14,7 @@ function model(cs){
   // passages d'un parcours près d'un point
   const near=(w,q,tol)=>{const{x,d}=geo(w),z=X(q),out=[];let run=null;for(let i=1;i<x.length;i++){const[s,t]=seg(z,x[i-1],x[i]);if(s<=tol){const c={s,d:d[i-1]+(d[i]-d[i-1])*t};if(!run||s<run.s)run=c}else if(run){out.push(run);run=null}}if(run)out.push(run);return out};
   const W0=cs.map(c=>c.p.map((q,k)=>({q,k})));
-  const alt=(G,a,b)=>{const g=[a,...G,b??G.at(-1)],d=[0];for(let i=1;i<g.length;i++)d.push(d[i-1]+GEO.step(g[i-1],g[i]));const n=d.at(-1)||1,e=b?b[2]:a[2];return G.map((q,i)=>({q:[q[0],q[1],a[2]+(e-a[2])*d[i+1]/n],k:-1}))};
+  const alt=(G,a,b)=>{const g=[a,...G,b??G.at(-1)],d=[0];for(let i=1;i<g.length;i++)d.push(d[i-1]+GEO.step(g[i-1],g[i]));const n=d.at(-1)||1,e=b?b[2]:a[2];return G.map((q,i)=>({q:[q[0],q[1],Number.isFinite(q[2])?q[2]:a[2]+(e-a[2])*d[i+1]/n],k:-1}))};
   // remplace la portion x→y du parcours j par les points G ; sans point, la portion est coupée
   function swap(W,on,j,x,y,G){
     const S=cut(W[j],x,y).map(X),A=at(W[j],x),B=at(W[j],y),N=[...W];let hit=0;
@@ -68,9 +68,25 @@ return{model,rebuild,follow};
 })();
 if(typeof module!=='undefined')module.exports=DESSIN;
 
+// Chemin à pied entre deux points, d'après les routes et sentiers de la carte IGN ; null s'il n'y en a pas de raisonnable
+const IGN='https://data.geopf.fr/',ask=async u=>{const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(IGN+u,{signal:c.signal});if(!r.ok){if(r.status<500)return null;throw Error(r.status)}return await r.json()}finally{clearTimeout(t)}};
+async function chemin(a,b,tol){
+  const f=q=>q[1].toFixed(6)+','+q[0].toFixed(6),r=await ask(`navigation/itineraire?resource=bdtopo-osrm&start=${f(a)}&end=${f(b)}&profile=pedestrian&optimization=shortest&geometryFormat=geojson&getSteps=false&getBbox=false&distanceUnit=meter`);
+  const g=r?.geometry?.coordinates?.map(([x,y])=>[y,x]);if(!g||g.length<2)return null;
+  let l=0;for(let i=1;i<g.length;i++)l+=GEO.step(g[i-1],g[i]);
+  return GEO.step(g[0],a)>tol||GEO.step(g.at(-1),b)>tol||l>GEO.step(a,b)*4+150?null:g}
+// altitudes IGN, recalées sur celles du GPX aux deux bouts
+async function altitudes(G,a,b){
+  const L=[a,...G,b],z=[];for(let i=0;i<L.length;i+=100){const l=L.slice(i,i+100);const r=await ask(`altimetrie/1.0/calcul/alti/rest/elevation.json?lon=${l.map(q=>q[1].toFixed(6)).join('|')}&lat=${l.map(q=>q[0].toFixed(6)).join('|')}&resource=ign_rge_alti_wld&delimiter=|&zonly=true`);z.push(...(r?.elevations||[]))}
+  if(z.length!==L.length||z.some(v=>!(v>-100)))return G;
+  const d=[0];for(let i=1;i<L.length;i++)d.push(d[i-1]+GEO.step(L[i-1],L[i]));const n=d.at(-1)||1,u=a[2]-z[0],v=Number.isFinite(b[2])?b[2]-z.at(-1):u;
+  return G.map((q,i)=>[q[0],q[1],z[i+1]+u+(v-u)*d[i+1]/n])}
+
 // --- L'éditeur à l'écran. m = {map,on,groups,enter,leave}
 function dessiner(EV,m){
-  const map=m.map,mo=DESSIN.model(EV.cs),st=[];let W=mo.W0,mode='draw',a=null,pts=[],ink=[],pen=null,live=false;
+  const map=m.map,mo=DESSIN.model(EV.cs),st=[];let W=mo.W0,mode='draw',a=null,pts=[],ink=[],pen=null,live=false,busy=false,way=inFrance(map.getCenter());
+  // pts = points posés {q, t:endroit touché, g:chemin depuis le point précédent, w:recherche en cours}
+  const flat=l=>l.flatMap(p=>[...(p.g||[]),p.q]);
   const pane=map.createPane('ed',map.getPane('rotatePane'));pane.style.zIndex=485;pane.style.pointerEvents='none';
   const R=L.svg({pane:'ed',padding:.6}),base=L.layerGroup(),tmp=L.layerGroup(),pins=L.layerGroup(),INK='#12233f';
   const o=x=>({pane:'ed',renderer:R,interactive:false,smoothFactor:0,...x}),mpp=()=>40075016*Math.cos(map.getCenter().lat*Math.PI/180)/(256*2**map.getZoom());
@@ -102,27 +118,33 @@ function dessiner(EV,m){
     mousedown(e){if(mode!=='cut'||e.button||ctl(e))return;e.preventDefault();begin(e)},mousemove(e){if(pen)trail(e)},mouseup(){lift()},mouseleave(){lift()}};
   const wipe=()=>{const N=[...W];let k=0;found().forEach(([j,l])=>{const v=mo.drop(W[j],l);if(v){N[j]=v;k=1}});if(!k)return toast('Impossible de supprimer tout le parcours',2500);put(N)};
   const atEnd=()=>a&&a.some(c=>c.end);
-  function sketch(){tmp.clearLayers();if(mode==='cut')return glow();if(!a)return;if(pts.length)L.polyline(LL([a[0].q,...pts]),o({color:'#fff',weight:8})).addTo(tmp),L.polyline(LL([a[0].q,...pts]),o({color:INK,weight:4,dashArray:'8 7'})).addTo(tmp);pts.forEach(q=>dotAt(q,INK));dotAt(a[0].q)}
+  function sketch(){tmp.clearLayers();if(mode==='cut')return glow();if(!a)return;if(pts.length){const g=LL([a[0].q,...flat(pts)]);L.polyline(g,o({color:'#fff',weight:8})).addTo(tmp);L.polyline(g,o({color:INK,weight:4,dashArray:'8 7'})).addTo(tmp)}pts.forEach(p=>dotAt(p.q,INK));dotAt(a[0].q)}
   function bar(){
     document.querySelectorAll('#ed [data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===mode));
-    $('e-un').disabled=!st.length&&!a&&!ink.length;mode==='cut'?map.dragging.disable():map.dragging.enable();$('e-ok').disabled=W===mo.W0;
+    $('ed').inert=busy;$('e-way').hidden=mode!=='draw'||!inFrance(map.getCenter());$('e-way').setAttribute('aria-pressed',way);$('e-un').disabled=!st.length&&!a&&!ink.length;mode==='cut'?map.dragging.disable():map.dragging.enable();$('e-ok').disabled=W===mo.W0;
     const t=mode==='move'?(map.getZoom()<15?'Zoome':''):mode==='cut'?'Surligne':!a?'Début':'Points';$('e-st').textContent=t;$('e-st').hidden=!t;
-    const go=mode==='draw'&&pts.length||mode==='cut'&&ink.length;$('e-ok').hidden=!!go;$('e-end').hidden=!go;$('e-end').textContent=mode==='cut'?'Supprimer':'Terminer'}
+    const go=mode==='draw'&&pts.length||mode==='cut'&&ink.length;$('e-ok').hidden=!!go;$('e-end').hidden=!go;$('e-end').textContent=mode==='cut'?'Supprimer':busy?'…':'Terminer'}
   const put=N=>{a=null;pts=[];ink=[];if(N){st.push(W);W=N}draw()};
   // passages sous le doigt, parmi les parcours affichés
   const touch=(ll,px)=>[...m.on].flatMap(j=>mo.near(W[j],[ll.lat,ll.lng],px*mpp()).map(c=>({...c,j,q:mo.at(W[j],c.d)}))).sort((x,y)=>x.s-y.s).map(c=>{const n=mo.len(W[c.j]),t=Math.max(12*mpp(),3);return{...c,end:c.d<t?W[c.j][0].q:c.d>n-t?W[c.j].at(-1).q:null}});
   function tap(e){
-    if(!live||mode!=='draw')return;
+    if(!live||mode!=='draw'||busy)return;
     if(!m.on.size)return;
     if(!a){const l=touch(e.latlng,28);if(!l.length)return toast('Aucune trace ici',1500);a=l;return draw()}
-    pts=[...pts,[e.latlng.lat,e.latlng.lng]];draw()}
+    const q=[e.latlng.lat,e.latlng.lng],p={q,t:q},last=pts.at(-1),from=a[0].q;pts=[...pts,p];
+    if(way)p.w=(async()=>{await last?.w;const s=last?last.q:from;try{const tol=Math.max(20,28*mpp()),g=await chemin(s,q,tol);if(g){p.q=g.at(-1);p.g=g.slice(0,-1)}else if(pts.includes(p))toast('Pas de chemin ici : ligne droite',2000)}catch{if(pts.includes(p))toast('Chemin indisponible : ligne droite',2500)}
+      p.w=null;if(live&&pts.includes(p)){sketch();bar()}})();
+    draw()}
   // relie le début au point d'arrivée choisi sur la trace, par le plus court
   function join(l,G){let b=null;for(const x of a)for(const y of l)if(x.j===y.j){const d=Math.abs(x.d-y.d);if(d>2&&(!b||d+x.s+y.s<b.v))b={v:d+x.s+y.s,j:x.j,x:x.d,y:y.d}}
       if(!b)return false;const N=mo.swap(W,[...m.on],b.j,b.x,b.y,G);if(!N)toast('Modification impossible ici',1500);put(N);return true}
   // le dernier point posé rejoint la trace ; au bout d'un parcours, il devient le nouveau départ ou la nouvelle arrivée
-  function finish(){const z=pts.at(-1),l=touch({lat:z[0],lng:z[1]},28);if(l.length&&join(l,pts.slice(0,-1)))return;
-    if(atEnd())return put(mo.tip(W,[...m.on],a.find(c=>c.end).end,pts,0));
-    toast('Le dernier point doit toucher la trace',2500)}
+  async function finish(){
+    busy=true;bar();try{while(pts.some(p=>p.w))await Promise.all(pts.map(p=>p.w));await 0;const z=pts.at(-1),l=touch({lat:z.t[0],lng:z.t[1]},28),end=a.find(c=>c.end)?.end,same=l.some(y=>a.some(x=>x.j===y.j&&Math.abs(x.d-y.d)>2));
+      let G=flat(pts);if(same)G=G.slice(0,-1);else if(!end)return toast('Le dernier point doit toucher la trace',2500);
+      if(G.length&&inFrance(map.getCenter()))try{G=await altitudes(G,a[0].q,same?l[0].q:[...G.at(-1).slice(0,2),NaN])}catch{}
+      if(same)join(l,G);else put(mo.tip(W,[...m.on],end,G,0))}
+    finally{busy=false;if(live)bar()}}
   // poignées de la portion visible, plus ou moins serrées selon le zoom
   function handles(){
     pins.clearLayers();if(!live||mode!=='move'||map.getZoom()<15)return;
@@ -144,6 +166,7 @@ function dessiner(EV,m){
   function view(){handles();bar()}
   function shut(){live=false;map.off('click',tap);const C=map.getContainer();Object.entries(pad).forEach(([k,f])=>C.removeEventListener(k,f));map.dragging.enable();map.off('moveend zoomend',view);map.doubleClickZoom.enable();[base,tmp,pins].forEach(g=>{g.clearLayers();g.remove()});$('carte').classList.remove('edit');$('ed').hidden=$('e-st').hidden=true;m.leave()}
   $('ed').onclick=e=>{const b=e.target.closest('button');if(!b)return;
+    if(b.id==='e-way'){way=!way;return bar()}
     if(b.dataset.m){mode=b.dataset.m;a=null;pts=[];ink=[];return draw()}
     if(b.id==='e-un'){if(ink.length)ink.pop();else if(pts.length)pts=pts.slice(0,-1);else if(a)a=null;else if(st.length)W=st.pop();return draw()}
     if(b.id==='e-end')return mode==='cut'?wipe():finish();

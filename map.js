@@ -9,7 +9,7 @@ function basemap(map,c){
   :L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© les contributeurs d’OpenStreetMap'}).addTo(map)}
 function openMap(EV){
 const COURSES=EV.cs,NET=EV.NET,INTER=EV.INTER,lat0=COURSES[0].p[0][0];
-$('event').innerHTML=`<b>${esc(EV.nom)}</b>`;document.title=`${EV.nom} · TraceTeam`;
+$('event').innerHTML=`<b>${esc(EV.nom)}</b>${EV.ro?'<i>lecture seule</i>':''}`;document.title=`${EV.nom} · TraceTeam`;
 const full=L.latLngBounds(COURSES.flatMap(c=>c.p.map(p=>[p[0],p[1]])));
 const map=L.map('map',{center:full.getCenter(),zoom:13,rotate:true,rotateControl:false,touchRotate:false,shiftKeyRotate:false,zoomControl:false,minZoom:EV.tiles?12.5:5,maxZoom:19,zoomSnap:EV.tiles?.5:1,maxBounds:EV.tiles?[[43.165,5.48],[43.275,5.612]]:full.pad(1.5),maxBoundsViscosity:.8});
 L.control.zoom({position:'topright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(map);

@@ -95,7 +95,7 @@ svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;strok
 .main.dark{background:var(--ink);color:#fff}.main:disabled{opacity:.4;cursor:default}
 h3{font-size:17px;margin:26px 0 10px}
 .ev{border-bottom:1px solid #dde3ea;padding:12px 0 6px}.ev a{color:inherit;text-decoration:none}.l1{display:flex;align-items:baseline;justify-content:space-between;gap:10px}.l1 b{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.l1 span,.l1 i{flex:none;font-style:normal;color:var(--soft);font-size:14px}
-.l2{display:flex;align-items:center;min-height:44px}.l2>a{flex:1;align-self:stretch;align-content:center}
+.l2{display:flex;align-items:center;min-height:44px}.l2 i{font-style:normal;font-size:14px;color:var(--soft)}.l2>a{flex:1;align-self:stretch;align-content:center}
 .ds{display:flex;flex-wrap:wrap;gap:5px}.ds em{font-style:normal;background:var(--c);color:#fff;border-radius:7px;padding:2px 8px;font-weight:700;font-size:13px}
 .ib{flex:none;width:44px;height:44px;border-radius:12px;background:none;display:grid;place-items:center;color:var(--soft)}
 label{display:block;font-size:14px;color:var(--soft);margin-top:14px}
@@ -113,7 +113,7 @@ input:focus{outline:none;border-color:var(--ink)}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:3000;background:var(--ink);color:#fff;border-radius:12px;padding:13px 16px;text-align:center;box-shadow:0 3px 14px #0005}
 #event{min-width:0}#event b,#event i{display:block;font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #plan{flex:1;min-height:0;background:#fff;overflow:auto;padding:14px 16px 28px}
-#p-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#e9edf3;border-radius:12px;padding:4px;margin-bottom:14px}
+#p-tabs{display:grid;grid-template-columns:repeat(4,auto);gap:2px;background:#e9edf3;border-radius:12px;padding:4px;margin-bottom:14px}
 #p-tabs button{min-height:42px;border-radius:9px;background:none;font-size:14px;padding:0 2px}#p-tabs [aria-pressed=true]{background:#fff;font-weight:700;box-shadow:0 1px 4px #0002}#p-tabs :disabled{opacity:.35}
 .ch{font-style:normal;display:inline-block;background:var(--c);color:#fff;border-radius:7px;padding:1px 7px;font-weight:700;font-size:13px}
 .lk{min-height:44px;background:none;padding:0;color:#0b4fd0;font-weight:700;font-size:15px}
@@ -143,6 +143,12 @@ textarea{display:block;width:100%;border:1.5px solid #c9d2de;border-radius:12px;
 .ds2{border-top:1px solid #dde3ea}.dh{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:60px;background:none;padding:0;text-align:left;font-size:17px}.dh span{color:var(--soft);font-size:15px}.dh span:after{content:"";display:inline-block;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-3px,-3px);margin-left:12px}.dh[aria-expanded=true] span:after{transform:rotate(-135deg) translate(-2px,-2px)}
 .db{padding:0 0 18px}.db .hc:first-of-type{margin-top:8px}#p-body>.main{margin-top:18px}
 .em{border-top:1px solid #dde3ea;margin-top:16px;padding-top:12px;line-height:28px;font-size:15px}.em>b{font-size:16px}.em i{color:var(--ink)!important;font-weight:700}
+/* partage */
+#shb{position:fixed;inset:0;background:#12233f99;z-index:2500;display:flex;align-items:flex-end}#shb>div{width:100%;max-width:620px;margin:0 auto;background:#fff;border-radius:18px 18px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:8px}.ln2{display:flex!important;align-items:center;justify-content:space-between}.ln2 i{font-style:normal;font-weight:500;font-size:14px}#sh-x{height:44px;background:none;color:var(--soft);font-weight:700}#shb .ln2 b{font-size:18px}
+/* affichage */
+.sg{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border-bottom:1px solid #dde3ea;padding:10px 0}.sg canvas{flex:none;width:72px;height:102px;border:1px solid #c9d2de;border-radius:3px}.sg>span{flex:1}.sg b{display:block;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sg small{display:block;color:var(--soft);font-size:14px}.sg .cs{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px;font-size:14px}
+.hero:has(.pdf){align-items:center}.hero .pdf{height:40px;padding:0 14px;border-radius:12px;background:var(--ink);color:#fff;font-weight:700;font-size:15px;align-self:center}
+#sign{position:fixed;inset:0;background:#e9edf3;z-index:2100;display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))}#sign .top{width:100%;background:none}#sign .top b{flex:1;font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#sign .top button{flex:1;height:44px;padding:0 12px;border-radius:12px;background:#fff;font-weight:700;font-size:15px}#s-c{min-height:0;max-width:100%;max-height:calc(100% - 64px);box-shadow:0 2px 14px #0003}
 /* chronologie */
 .dy{font-size:16px;margin:16px 0 4px;padding:6px 12px;background:var(--ink);color:#fff;border-radius:8px}
 .tl{list-style:none;padding:0;margin:0}.tl li{position:relative;display:grid;grid-template-columns:46px minmax(0,1fr) auto;column-gap:0;margin:0;padding:7px 0;align-items:start}
@@ -200,16 +206,19 @@ h2{font-size:20px;line-height:1.2;margin:0}.big{display:flex;align-items:baselin
 <button id="hlb" hidden><span id="hlt"></span><b>Retour au plan</b></button>
 <section id="list" hidden aria-label="Détails"><div class="top"><div id="who" role="group" aria-label="Parcours"></div><button id="shut">Fermer</button></div><div id="rows"></div></section>
 <section id="plan" hidden aria-label="Balisage"><button id="p-in" data-in=""></button>
-<div id="p-tabs" role="group" aria-label="Plan d’action"><button data-v="pose">Balisage</button><button data-v="retire">Débalisage</button><button data-v="poste">Signaleurs</button></div><div id="p-body"></div></section>
+<div id="p-tabs" role="group" aria-label="Plan d’action"><button data-v="pose">Balisage</button><button data-v="retire">Débalisage</button><button data-v="poste">Signaleurs</button><button data-v="affiche">Affichage</button></div><div id="p-body"></div></section>
+<section id="sign" hidden aria-label="Panneau"><div class="top"><button id="s-map">Carte</button><button id="s-jpg">Partager</button><button id="s-x">Fermer</button></div><canvas id="s-c" role="img"></canvas></section>
 <section id="panel"><div id="low"><div id="tabs" role="group" aria-label="Afficher ou masquer les parcours"></div><button id="open">Détails</button></div><div id="info" aria-live="polite"></div><svg id="prof" hidden role="img" aria-label="Profil altimétrique"></svg></section>
 <nav id="tools" aria-label="Outils"><button data-t="map"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20"/></svg>Carte</button><button data-t="plan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></svg>Balisage</button></nav>
 </div>
+<div id="shb" hidden><div role="dialog" aria-label="Partager"><div class="ln2"><b>Partager</b><button id="sh-x">Fermer</button></div><button class="main dark ln2" id="sh-ro"><span>Équipes</span><i>lecture seule</i></button><button class="main gr ln2" id="sh-ed"><span>Organisateur</span><i>modifiable</i></button></div></div>
 <div id="toast" role="status" hidden></div>
 <script src="lib/leaflet.js"></script>
 <script src="lib/leaflet-rotate.js"></script>
 <script src="geo.js"></script>
 <script src="notes.js"></script>
 <script src="plan.js"></script>
+<script src="affiche.js"></script>
 <script src="balise.js"></script>
 <script src="map.js"></script>
 <script src="app.js"></script>

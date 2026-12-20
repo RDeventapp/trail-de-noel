@@ -15,3 +15,8 @@ En ligne : https://rdeventapp.github.io/trail-de-noel/
 - `data.js`, `net.js`, `t/` : événement Trail de Noël (Cassis), vérifié avec les données de rues IGN
 
 Aucun serveur : les événements créés restent dans le navigateur. Le lien de partage contient tout l'événement.
+
+## Partage
+- `#v=…` : lecture seule pour les équipes (carte, position live, plan, affichage ; aucune modification). `#p=…` : copie modifiable.
+- Le lien contient l'événement tel qu'il est au moment du partage.
+- `affiche.js` : panneaux A4 (intersections, barrières horaires), export JPG et PDF.

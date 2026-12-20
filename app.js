@@ -31,7 +31,7 @@ function unpack(s){const p=[],a=[0,0,0];let i=0;while(i<s.length){for(let k=0;k<
 function check(e){
   const J=j=>Number.isInteger(j)&&j>=0&&j<7?j:null,HH=h=>/^\d\d:\d\d$/.test(h)?h:'',t=(v,n)=>String(v??'').slice(0,n),num=v=>Number.isFinite(v)?v:null;
   if(!e||!/^[a-z0-9]{4,20}$/.test(e.id)||!Array.isArray(e.cs)||!e.cs.length)throw Error('événement invalide');
-  return{id:e.id,refl:!!e.refl,rev:e.rev>1&&e.rev<5?e.rev:1,msg:(Array.isArray(e.msg)?e.msg:[]).slice(0,40).map(m=>t(m,240).trim()).filter(Boolean),src:/^[a-z0-9]{4,20}$/.test(e.src)?e.src:'',teams:Number.isInteger(e.teams)&&e.teams>0?Math.min(15,e.teams):null,nom:t(e.nom,80),lieu:t(e.lieu,60),date:ISO.test(e.date)?e.date:'',fin:ISO.test(e.fin)?e.fin:'',cs:e.cs.slice(0,20).map((c,i)=>{
+  return{id:e.id,ro:e.ro?1:0,refl:!!e.refl,rev:e.rev>1&&e.rev<5?e.rev:1,msg:(Array.isArray(e.msg)?e.msg:[]).slice(0,40).map(m=>t(m,240).trim()).filter(Boolean),src:/^[a-z0-9]{4,20}$/.test(e.src)?e.src:'',teams:Number.isInteger(e.teams)&&e.teams>0?Math.min(15,e.teams):null,nom:t(e.nom,80),lieu:t(e.lieu,60),date:ISO.test(e.date)?e.date:'',fin:ISO.test(e.fin)?e.fin:'',cs:e.cs.slice(0,20).map((c,i)=>{
     const p=typeof c.p==='string'?unpack(c.p):c.p;
     if(!Array.isArray(p)||p.length<2||!p.every(q=>q.length===3&&q.every(Number.isFinite)&&Math.abs(q[0])<=85&&Math.abs(q[1])<=180))throw Error('tracé invalide');
     return{n:t(c.n,60),c:/^#[0-9a-f]{6}$/i.test(c.c)?c.c:COL[i%COL.length],h:/^\d\d:\d\d$/.test(c.h)?c.h:'',r:t(c.r,200),v:c.v>0&&c.v<20?c.v:null,j:J(c.j)??0,f:HH(c.f),fj:J(c.fj),fe:c.fe?1:0,b:(Array.isArray(c.b)?c.b:[]).slice(0,20).map(x=>[num(x?.[0]),HH(x?.[1]),J(x?.[2]),x?.[3]?1:0]),p,len:num(c.len)||1,up:num(c.up),dn:num(c.dn),hi:num(c.hi),lo:num(c.lo)}})};
@@ -45,10 +45,18 @@ function labels(cs){const f=c=>{const k=c.len/1000;return k<9.95?fr(k.toFixed(1)
 const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
 const unb=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const pipe=async(u,T,k)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new T(k))).arrayBuffer());
-async function toLink(e){
-  const u=new TextEncoder().encode(JSON.stringify({...e,cs:e.cs.map(c=>({...c,p:pack(c.p)}))})),z=self.CompressionStream;
-  return location.origin+location.pathname+'#p='+(z?'z'+b64(await pipe(u,z,'deflate-raw')):'j'+b64(u))}
-async function fromLink(s){const u=unb(s.slice(1));return check(JSON.parse(new TextDecoder().decode(s[0]==='z'?await pipe(u,DecompressionStream,'deflate-raw'):u)))}
+// clé du lien : p = copie modifiable, v = lecture seule ; cassis et cassis-v pour le dossier déjà dans le site
+const toLink=(e,ro)=>enc(ro||e.ro?'v':'p',{...e,...(ro||e.ro?{ro:1}:{}),cs:e.cs.map(c=>({...c,p:pack(c.p)}))});
+async function enc(k,o){
+  const u=new TextEncoder().encode(JSON.stringify(o)),z=self.CompressionStream;
+  return location.origin+location.pathname+'#'+k+'='+(z?'z'+b64(await pipe(u,z,'deflate-raw')):'j'+b64(u))}
+async function dec(s){const u=unb(s.slice(1));return JSON.parse(new TextDecoder().decode(s[0]==='z'?await pipe(u,DecompressionStream,'deflate-raw'):u))}
+const fromLink=async s=>check(await dec(s));
+// Choix du partage : les équipes reçoivent une lecture seule, un autre organisateur une copie modifiable
+async function shareBox(title,mk,ro){
+  const v=await mk(1);if(ro)return share(title,v);const p=await mk(0);
+  $('sh-ro').onclick=()=>{$('shb').hidden=true;share(title,v)};$('sh-ed').onclick=()=>{$('shb').hidden=true;share(title,p)};
+  $('shb').onclick=e=>{if(e.target===$('shb')||e.target.id==='sh-x')$('shb').hidden=true};$('shb').hidden=false}
 async function share(title,url){
   if(navigator.share){try{await navigator.share({title,url});return}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(url);toast('Lien copié')}catch{toast('Le partage ne marche pas dans ce navigateur')}}
@@ -58,12 +66,12 @@ const IC={ed:'<path d="M4 20h4L19 9l-4-4L4 16z"/>',rm:'<path d="M5 7h14M10 7V4h4
 const ib=(k,a,id)=>`<button class="ib" data-a="${k}" data-id="${id}" aria-label="${a}"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg></button>`;
 function home(){
   $('home').hidden=false;
-  const row=(id,nom,sub,ds,own)=>`<div class="ev"><a class="l1" href="#${id}"><b>${esc(nom)}</b><span>${esc(sub)}</span></a><div class="l2"><a href="#${id}" tabindex="-1" aria-hidden="true"><span class="ds">${ds.map(([l,c])=>`<em style="--c:${c}">${l}</em>`).join('')}</span></a>${own?ib('sh','Partager',own)+ib('ed','Modifier',own)+ib('rm','Supprimer',own):''}</div></div>`;
-  $('evs').innerHTML=STORE.all().map(e=>{const l=labels(e.cs);return row('ev-'+e.id,e.nom,dates(e,'short'),e.cs.map((c,i)=>[l[i],c.c]),e.id)}).join('')
+  const row=(id,nom,sub,ds,own,ro)=>`<div class="ev"><a class="l1" href="#${id}"><b>${esc(nom)}</b><span>${esc(sub)}</span></a><div class="l2"><a href="#${id}" tabindex="-1" aria-hidden="true"><span class="ds">${ds.map(([l,c])=>`<em style="--c:${c}">${l}</em>`).join('')}</span></a>${own?ib('sh','Partager',own)+(ro?'<i>lecture seule</i>':ib('ed','Modifier',own))+ib('rm','Supprimer',own):''}</div></div>`;
+  $('evs').innerHTML=STORE.all().map(e=>{const l=labels(e.cs);return row('ev-'+e.id,e.nom,dates(e,'short'),e.cs.map((c,i)=>[l[i],c.c]),e.id,e.ro)}).join('')
     +row('cassis','Trail de Noël','19 déc. 2026',[['21',COL[0]],['15',COL[1]],['10',COL[2]],['9,5',COL[3]]]);
   // L'app ajoutée à l'écran d'accueil a sa propre mémoire et pas de barre d'adresse : on y colle le lien de partage
   $('paste').onclick=async()=>{
-    const ex=s=>/#(p=[zj][\w-]+|import-[a-z0-9-]+)/.exec(String(s||''))?.[1];let h;
+    const ex=s=>/#((?:p|v|cassis|cassis-v)=[zj][\w-]+|import-[a-z0-9-]+|cassis)/.exec(String(s||''))?.[1];let h;
     try{h=ex(await navigator.clipboard.readText())}catch{}
     if(!h){const t=prompt('Colle ici le lien de partage');if(t===null)return;h=ex(t)}
     if(!h)return toast('Ce n’est pas un lien de partage TraceTeam');
@@ -71,7 +79,7 @@ function home(){
   $('evs').onclick=async e=>{const b=e.target.closest('button');if(!b)return;const ev=STORE.get(b.dataset.id);
     if(b.dataset.a==='ed')location.hash='edit-'+b.dataset.id;
     if(b.dataset.a==='rm'&&confirm(`Supprimer « ${ev?.nom||'cet événement'} » de ce téléphone ?`)){STORE.del(b.dataset.id);home()}
-    if(b.dataset.a==='sh'&&ev)share(ev.nom,await toLink(ev))};
+    if(b.dataset.a==='sh'&&ev)shareBox(ev.nom,ro=>toLink(ev,ro),ev.ro)};
 }
 
 // Barrières manquantes, calculées comme celles d'un règlement : allure de base, arrondie au quart d'heure supérieur.
@@ -139,22 +147,26 @@ ${horaires(e,c)}</div>`).join('');ready()};
 
 // --- Carte
 async function show(e){
-  $('carte').hidden=false;await known(e);$('event').textContent='Analyse des parcours…';
+  $('carte').hidden=false;if(!e.ro)await known(e);$('event').textContent='Analyse des parcours…';
   setTimeout(()=>{
     const lab=labels(e.cs),r=GEO.analyse(e.cs);
     const E={...e,NET:r.NET,INTER:r.INTER,cs:e.cs.map((c,i)=>({...c,d:String(i),lab:lab[i],b:(c.b||[]).map(b=>[...b])}))};
     E.save=()=>{e.teams=E.teams;e.msg=E.msg;E.cs.forEach((c,i)=>Object.assign(e.cs[i],{h:c.h,j:c.j,r:c.r,f:c.f,fj:c.fj,fe:c.fe,b:c.b,v:c.v}));try{STORE.put(e)}catch{toast('Sauvegarde impossible sur ce téléphone')}};openMap(E);
-    $('share').onclick=async()=>share(e.nom,await toLink(e))},30);
+    $('share').onclick=()=>shareBox(e.nom,ro=>toLink(e,ro),e.ro)},30);
 }
 const script=s=>new Promise((ok,ko)=>{const x=document.createElement('script');x.src=s;x.onload=ok;x.onerror=ko;document.body.append(x)});
-async function cassis(){
+// horaires reçus par lien : mêmes contrôles que pour un événement
+const HR=h=>/^\d\d:\d\d$/.test(h)?h:'',plan=c=>({h:HR(c?.h),r:String(c?.r??'').slice(0,200),f:HR(c?.f),fe:c?.fe?1:0,v:c?.v>0&&c.v<20?+c.v:null,b:(Array.isArray(c?.b)?c.b:[]).slice(0,20).map(x=>[Number.isFinite(x?.[0])?x[0]:null,HR(x?.[1]),null,x?.[3]?1:0])});
+async function cassis(got,ro){
   $('carte').hidden=false;await Promise.all([script('data.js'),script('net.js')]);
   const K={Jonction:'Collision','Séparation et jonction':'Séparation et collision'};
   let o={};try{o=JSON.parse(localStorage.getItem('plan:cassis'))||{}}catch{}
-  const E={id:'cassis',teams:o.teams||null,msg:o.msg||[],nom:'Trail de Noël',lieu:'Cassis',date:'2026-12-19',tiles:HI,NET,INTER:INTER.map(x=>({...x,k:K[x.k]||x.k})),
+  if(got){o={teams:Number.isInteger(got.teams)&&got.teams>0?Math.min(15,got.teams):null,msg:(Array.isArray(got.msg)?got.msg:[]).slice(0,40).map(m=>String(m).slice(0,240)),cs:(Array.isArray(got.cs)?got.cs:[]).slice(0,4).map(plan)};if(!ro)try{localStorage.setItem('plan:cassis',JSON.stringify(o));history.replaceState(null,'','#cassis')}catch{}}
+  const E={id:'cassis',ro:ro?1:0,teams:o.teams||null,msg:o.msg||[],nom:'Trail de Noël',lieu:'Cassis',date:'2026-12-19',tiles:HI,NET,INTER:INTER.map(x=>({...x,k:K[x.k]||x.k})),
     cs:COURSES.map((c,i)=>({...c,h:c.h.replace('h',':'),j:0,f:'',b:[],len:GEO.measure(c.p).len,...(o.cs?.[i]?.h!==undefined?o.cs[i]:{}),lab:c.d,up:+c.dp,dn:GEO.measure(c.p).dn,hi:Math.max(...c.p.map(p=>p[2])),lo:Math.min(...c.p.map(p=>p[2]))}))};
-  E.save=()=>{try{localStorage.setItem('plan:cassis',JSON.stringify({teams:E.teams,msg:E.msg,cs:E.cs.map(c=>({h:c.h,r:c.r,f:c.f,fe:c.fe,b:c.b,v:c.v}))}))}catch{}};openMap(E);
-  $('share').onclick=()=>share('Trail de Noël',location.origin+location.pathname+'#cassis');
+  const my=()=>({teams:E.teams,msg:E.msg,cs:E.cs.map(c=>({h:c.h,r:c.r,f:c.f,fe:c.fe,b:c.b,v:c.v}))});
+  E.save=()=>{if(!ro)try{localStorage.setItem('plan:cassis',JSON.stringify(my()))}catch{}};openMap(E);
+  $('share').onclick=()=>shareBox('Trail de Noël',r=>enc(r?'cassis-v':'cassis',my()),ro);
 }
 
 // Le téléphone a déjà les mêmes tracés : on complète cet événement (horaires, ravitos, barrières, noms) sans toucher aux traces ni aux couleurs
@@ -181,6 +193,11 @@ async function known(e){
 (async()=>{
   const h=location.hash.slice(1);let skip=false;
   addEventListener('hashchange',()=>{if(!skip)location.reload()});
+  const bad=()=>{home();toast('Ce lien est incomplet ou abîmé. Demande à le recevoir à nouveau.',7000)};
+  const cm=/^cassis(-v)?=(.+)$/.exec(h);if(cm){let g;try{g=await dec(cm[2])}catch{return bad()}return cassis(g,!!cm[1])}
+  // lecture seule : rangée à part, pour ne jamais remplacer un événement modifiable. L'adresse garde tout l'événement.
+  if(h.startsWith('v=')){
+    try{const e=await fromLink(h.slice(2));e.ro=1;if(e.id[0]!=='v'||e.id.length<13)e.id=('v'+e.id).slice(0,20);try{STORE.put(e)}catch{}return show(e)}catch{return bad()}}
   if(h.startsWith('p=')){
     try{const e=await fromLink(h.slice(2));try{STORE.put(e);history.replaceState(null,'','#ev-'+e.id)}catch{}return show(e)}
     catch{home();return toast('Ce lien est incomplet ou abîmé. Demande à le recevoir à nouveau.',7000)}}
@@ -192,6 +209,6 @@ async function known(e){
   if(h==='new')return form();
   if(h==='cassis')return cassis();
   const m=/^(ev|edit)-([a-z0-9]+)$/.exec(h),e=m&&STORE.get(m[2]);
-  if(e)return m[1]==='ev'?show(e):form(e);
+  if(e)return m[1]==='ev'||e.ro?show(e):form(e);
   home();if(m)toast('Cet événement n’est pas ici. Importe-le avec son lien de partage.',7000);
 })();

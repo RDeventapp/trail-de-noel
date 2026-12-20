@@ -88,8 +88,8 @@ svg.ic{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;strok
 .go{display:block;margin-top:10px;padding:10px;border-radius:10px;background:#e9edf3;color:var(--ink)!important;text-align:center;font-weight:700;text-decoration:none}
 /* accueil et création */
 .page{max-width:620px;margin:0 auto;padding:0 18px 40px}
-#hero{background:var(--ink);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 18px 10px}
-#hero h1{max-width:584px;margin:auto;display:flex;align-items:center;gap:10px;font-size:22px;line-height:1}.lg{width:34px;height:31px;flex:none}
+#hero{background:var(--ink);color:#fff;padding:calc(30px + env(safe-area-inset-top)) 18px 26px}#hero>div{max-width:584px;margin:auto}#hero p{margin:16px 0 20px;font-size:17px;line-height:1.4;color:#d5deed}#hero .main{background:#fff;color:var(--ink)}.eh h3,.eh .lk{margin:0}.eh{padding-top:14px}
+#hero h1{margin:0;display:flex;align-items:center;gap:14px;font-size:40px;line-height:1}#hero .lg{width:76px;height:70px}.lg{width:34px;height:31px;flex:none}
 
 .hb{padding:14px 0 6px;gap:8px}.main.gr{background:#e9edf3}.main{display:block;width:100%;min-height:48px;border-radius:14px;background:#fff;color:var(--ink);font-weight:700;font-size:16px;text-align:center;text-decoration:none;padding:12px}
 .main.dark{background:var(--ink);color:#fff}.main:disabled{opacity:.4;cursor:default}
@@ -185,8 +185,8 @@ h2{font-size:20px;line-height:1.2;margin:0}.big{display:flex;align-items:baselin
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="logo" viewBox="5 16 90 82"><g fill="none" stroke-width="17"><clipPath id="g"><path d="M0 0H50V60H0z"/></clipPath><clipPath id="d"><path d="M50 0H100V60H50z"/></clipPath><path clip-path="url(#g)" d="M50 56V52C50 36 40 27 26 27H15" stroke="#E4002B" stroke-linecap="round"/><path clip-path="url(#d)" d="M50 56V52C50 36 60 27 74 27H85" stroke="#2F7BFF" stroke-linecap="round"/><path d="M50 87V80" stroke="#E4002B" stroke-linecap="round"/><path d="M50 87V50" stroke="#E4002B"/><path d="M50 83V72.5M50 62V50" stroke="#2F7BFF"/></g><circle cx="50" cy="46" r="12.5" fill="#12233f"/><circle cx="50" cy="46" r="8.5" fill="none" stroke="#fff" stroke-width="5"/></symbol></svg>
 <main id="home" hidden>
-<div id="hero"><h1><svg class="lg" aria-hidden="true"><use href="#logo"/></svg>TraceTeam</h1></div>
-<div class="page"><div class="two hb"><a class="main dark" href="#new">Créer</a><button class="main gr" id="paste">Importer</button></div><div id="evs"></div></div>
+<div id="hero"><div><h1><svg class="lg" aria-hidden="true"><use href="#logo"/></svg>TraceTeam</h1><p>Tous les parcours d’un événement sur une seule carte, et son plan de balisage.</p><a class="main" href="#new">Créer un événement</a></div></div>
+<div class="page"><div class="ln2 eh"><h3>Événements</h3><button class="lk" id="paste">Importer</button></div><div id="evs"></div></div>
 </main>
 <main id="form" class="page" hidden>
 <div class="bar"><a class="ib" href="#" aria-label="Retour"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></a><h1 id="ft">Nouvel événement</h1></div>

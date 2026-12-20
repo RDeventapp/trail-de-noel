@@ -20,3 +20,7 @@ Aucun serveur : les événements créés restent dans le navigateur. Le lien de 
 - `#v=…` : lecture seule pour les équipes (carte, position live, plan, affichage ; aucune modification). `#p=…` : copie modifiable.
 - Le lien contient l'événement tel qu'il est au moment du partage.
 - `affiche.js` : panneaux A4 (intersections, barrières horaires), export JPG et PDF.
+
+## Traces
+- `traces.js` repère les écarts entre GPX (moins de 35 m, même chemin), les petits allers-retours et les départs décalés, puis fusionne ceux choisis dans l'onglet Traces (`corrige.js`). La trace d'origine est gardée dans `o`.
+- Carte, plan et GPX exportés utilisent la même géométrie (`analyse().path`) ; les kilomètres restent ceux du GPX d'origine.

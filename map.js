@@ -5,13 +5,13 @@ function inFrance({lat,lng}){
   if(DOM.some(b=>lat>b[0]&&lng>b[1]&&lat<b[2]&&lng<b[3]))return true;
   let ok=false;for(let i=0,j=FR.length-1;i<FR.length;j=i++){const[a,b]=FR[i],[c,d]=FR[j];if(a>lat!==c>lat&&lng<(d-b)*(lat-a)/(c-a)+b)ok=!ok}return ok}
 function basemap(map,c){
-  inFrance(c)?L.tileLayer('https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',{maxZoom:19,attribution:'Fond de carte : Plan IGN © IGN'}).addTo(map)
-  :L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'© les contributeurs d’OpenStreetMap'}).addTo(map)}
+  inFrance(c)?L.tileLayer('https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',{maxZoom:19,className:'tl1',attribution:'Fond de carte : Plan IGN © IGN'}).addTo(map)
+  :L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,className:'tl1',attribution:'© les contributeurs d’OpenStreetMap'}).addTo(map)}
 function openMap(EV){
 const COURSES=EV.cs,NET=EV.NET,INTER=EV.INTER,lat0=COURSES[0].p[0][0];
 $('event').innerHTML=`<b>${esc(EV.nom)}</b>${EV.ro?'<i>lecture seule</i>':''}`;document.title=`${EV.nom} · TraceTeam`;
 const full=L.latLngBounds(COURSES.flatMap(c=>c.p.map(p=>[p[0],p[1]])));
-const map=L.map('map',{center:full.getCenter(),zoom:13,rotate:true,rotateControl:false,touchRotate:false,shiftKeyRotate:false,zoomControl:false,minZoom:EV.tiles?12.5:5,maxZoom:19,zoomSnap:EV.tiles?.5:1,maxBounds:EV.tiles?[[43.165,5.48],[43.275,5.612]]:full.pad(1.5),maxBoundsViscosity:.8});
+const map=L.map('map',{center:full.getCenter(),zoom:13,rotate:true,rotateControl:false,touchRotate:false,shiftKeyRotate:false,zoomControl:false,minZoom:EV.tiles?12.5:5,maxZoom:19,zoomSnap:0,maxBounds:EV.tiles?[[43.165,5.48],[43.275,5.612]]:full.pad(1.5),maxBoundsViscosity:.8});
 L.control.zoom({position:'topright',zoomInTitle:'Zoomer',zoomOutTitle:'Dézoomer'}).addTo(map);
 L.control.scale({imperial:false}).addTo(map);
 map.attributionControl.setPrefix(false);
@@ -27,17 +27,15 @@ const Tiles=L.GridLayer.extend({
     const s=SHIFT[z+1];load(`${z+1}-${c.x>>s}-${c.y>>s}`).then(p=>{img.onload=()=>{URL.revokeObjectURL(img.src);done(null,img)};
       img.src=URL.createObjectURL(new Blob([Uint8Array.from(atob(p[n]),x=>x.charCodeAt(0))],{type:'image/webp'}))}).catch(e=>done(e,img));
     return img}});
-const o={tileSize:512,minNativeZoom:13,keepBuffer:1};
+const o={className:'tl2',tileSize:512,minNativeZoom:13,keepBuffer:1};
 new Tiles({...o,maxZoom:19,maxNativeZoom:16,attribution:'Fond de carte : Plan IGN © IGN'}).addTo(map);
 new Tiles({...o,hi:true,minZoom:16.5,maxZoom:19,minNativeZoom:17,maxNativeZoom:17}).addTo(map);
 }else basemap(map,full.getCenter());
 const R=COURSES.map((c,i)=>{
   const ll=c.p.map(p=>[p[0],p[1]]),dist=[0];
   for(let j=1;j<ll.length;j++)dist.push(dist[j-1]+map.distance(ll[j-1],ll[j]));
-  const pane=map.createPane('c'+i,map.getPane('rotatePane')),apane=map.createPane('a'+i,map.getPane('norotatePane'));apane.style.zIndex=410+i;apane.style.pointerEvents='none';pane.style.zIndex=410+i;pane.style.pointerEvents='none';
-  const r=L.svg({pane:'c'+i,padding:1});
-  const mk=(color,weight)=>L.polyline(ll,{pane:'c'+i,renderer:r,color,weight,interactive:false,smoothFactor:.2}).addTo(map);
-  return{...c,n:esc(c.n),ll,dist,len:dist.at(-1),tot:c.len||dist.at(-1),pane,apane,casing:mk('#fff',9),top:mk(c.c,6)};
+  if(c.dm)dist.splice(0,dist.length,...c.dm); // distances du GPX
+  return{...c,n:esc(c.n),ll,dist,len:dist.at(-1),tot:c.len||dist.at(-1)};
 });
 const at=(c,d)=>{d=Math.max(0,Math.min(c.len,d));let j=c.dist.findIndex(x=>x>=d);if(j<1)j=1;
   const t=(d-c.dist[j-1])/((c.dist[j]-c.dist[j-1])||1),a=c.p[j-1],b=c.p[j],q=k=>a[k]+(b[k]-a[k])*t;
@@ -47,14 +45,25 @@ map.createPane('dots',map.getPane('rotatePane')).style.zIndex=500;
 const netPane=map.createPane('net',map.getPane('rotatePane'));netPane.style.zIndex=405;netPane.style.pointerEvents='none';
 const netArrows=map.createPane('neta',map.getPane('norotatePane'));netArrows.style.zIndex=410;netArrows.style.pointerEvents='none';
 const netR=L.svg({pane:'net',padding:1}),netL=L.layerGroup().addTo(map);
-NET.forEach(e=>{e.p=e.g.map(q=>[...q,0]);e.dist=[0];for(let j=1;j<e.g.length;j++)e.dist.push(e.dist[j-1]+map.distance(e.g[j-1],e.g[j]));e.len=e.dist.at(-1)});
+NET.forEach(e=>{e.p=e.g.map(q=>[...q,0]);e.dist=[0];for(let j=1;j<e.g.length;j++)e.dist.push(e.dist[j-1]+map.distance(e.g[j-1],e.g[j]));e.len=e.dist.at(-1);
+  // portions de 250 m : seules celles à l'écran sont dessinées, et les couleurs restent à la même place quand la carte bouge
+  const q=e.g.map(x=>map.project(x,0)),w=[0];for(let j=1;j<q.length;j++)w.push(w[j-1]+q[j].distanceTo(q[j-1]));
+  e.cut=[];for(let j=1,a=0;j<e.g.length;j++)if(e.dist[j]-e.dist[a]>250||j===e.g.length-1){e.cut.push({g:e.g.slice(a,j+1),w:w[a]});a=j}});
 const shown=e=>R.filter((c,i)=>on.has(i)&&e.c[c.d]);
+// un trait n'est recalculé que si le zoom change ou s'il entre dans l'écran ou en sort
+const Line=L.Polyline.extend({_project(){this._new=1;L.Polyline.prototype._project.call(this)},
+  _update(){if(!this._map)return;const v=!!this._pxBounds&&this._pxBounds.intersects(this._renderer._bounds);if(!this._new&&v===this._vis)return;this._new=0;this._vis=v;L.Polyline.prototype._update.call(this)}});
+let lines=[],drawnOn='';
+// Une seule forme, qu'un ou plusieurs parcours soient affichés ; l'épaisseur suit le zoom sans à-coup
 function drawNet(){
-  netL.clearLayers();if(on.size<2)return;
-  const z=map.getZoom(),w=z<14?5:z<16?7:9,s=z<14?7:z<16?11:15,o={pane:'net',renderer:netR,interactive:false,smoothFactor:0};
-  const es=NET.map(e=>[e,shown(e)]).filter(x=>x[1].length);
-  es.forEach(([e])=>L.polyline(e.g,{...o,color:'#fff',weight:w+4}).addTo(netL));
-  es.forEach(([e,v])=>v.forEach((c,k)=>L.polyline(e.g,{...o,color:c.c,weight:w,...(v.length>1?{lineCap:'butt',dashArray:`${s+.5} ${s*(v.length-1)-.5}`,dashOffset:String(-k*s)}:{})}).addTo(netL)));
+  const z=map.getZoom(),k=Math.max(0,Math.min(1,(z-12)/5)),w=5+4*k,s=7+9*k,px=2**z,id=[...on].sort().join();
+  if(id!==drawnOn){drawnOn=id;netL.clearLayers();lines=[];
+    const o={pane:'net',renderer:netR,interactive:false,smoothFactor:0,noClip:true},es=NET.map(e=>[e,shown(e)]).filter(x=>x[1].length);
+    es.forEach(([e])=>e.cut.forEach(p=>lines.push({l:new Line(p.g,{...o,color:'#fff'})})));
+    es.forEach(([e,v])=>v.forEach((c,i)=>e.cut.forEach(p=>lines.push({l:new Line(p.g,{...o,color:c.c,...(v.length>1?{lineCap:'butt'}:{})}),i,n:v.length,w:p.w}))));
+    lines.forEach(x=>{style(x);x.l.addTo(netL)})}
+  else lines.forEach(x=>{style(x);if(x.l._path)x.l._renderer._updateStyle(x.l)});
+  function style(x){const o=x.l.options;if(!x.n){o.weight=w+4;return}o.weight=w;if(x.n>1){const T=s*x.n;o.dashArray=`${(s+.5).toFixed(2)} ${(T-s-.5).toFixed(2)}`;o.dashOffset=((x.w*px-x.i*s)%T).toFixed(2)}}
 }
 const marks=L.layerGroup().addTo(map),arrows=L.layerGroup().addTo(map);
 // Départs et arrivées, regroupés quand ils sont au même endroit
@@ -66,21 +75,12 @@ poles.forEach(o=>L.circleMarker(o.q,{radius:8,color:'#fff',weight:3,fillColor:'#
 const on=new Set(R.map((_,i)=>i));
 let sel=-1,dot=null;
 
-function widths(){
-  const z=map.getZoom(),w=z<14?5:z<16?6:8,vis=[...on].sort();
-  R.forEach((c,i)=>{const off=0;
-    c.pane.style.display=sel===i?'':'none';
-    c.off=off;c.pane.style.transform=`translate(${off}px,${off}px)`;c.apane.style.display=c.pane.style.display;
-    c.casing.setStyle({weight:w+(sel<0?2:4)});c.top.setStyle({weight:w});});
-  drawNet();turned();
-}
-// Les chevrons et leur décalage suivent la rotation de la carte
-function turned(){const b=map.getBearing(),t=b*Math.PI/180,x=Math.cos(t)-Math.sin(t),y=Math.sin(t)+Math.cos(t);
-  map.getContainer().style.setProperty('--b',b+'deg');
-  R.forEach(c=>c.apane.style.transform=`translate(${c.off*x}px,${c.off*y}px)`)}
+const widths=()=>{drawNet();turned()};
+// Les chevrons suivent la rotation de la carte
+function turned(){map.getContainer().style.setProperty('--b',map.getBearing()+'deg')}
 const K=Math.cos(lat0*Math.PI/180);
 const splits=L.layerGroup().addTo(map);
-const lab=d=>R.find(c=>c.d===d).lab,kms=a=>a.map(k=>fr(k.toFixed(1))).join(' et '),col=d=>R.find(c=>c.d===d).c,idx=d=>R.findIndex(c=>c.d===d);
+const lab=d=>R.find(c=>c.d===d).lab,kms=a=>a.map(k=>fr(k.toFixed(1))).join(', ').replace(/, ([^ ]+)$/,' et $1'),col=d=>R.find(c=>c.d===d).c,idx=d=>R.findIndex(c=>c.d===d);
 // mouvements des courses affichées ; une intersection compte si ces courses y empruntent au moins 3 branches
 const moves=p=>p.m.map(m=>({...m,v:R.map(c=>c.d).filter(d=>m.c[d]&&on.has(idx(d)))})).filter(m=>m.v.length);
 const active=()=>INTER.map((p,n)=>({p,n:n+1,m:moves(p)})).filter(x=>x.m.length&&(sel>=0||new Set(x.m.flatMap(m=>[m.a,m.b])).size>2));
@@ -129,15 +129,7 @@ function go(n){$('list').hidden=true;if(follow){follow=false;paint()}map.setView
 function decorate(){
   arrows.clearLayers();marks.clearLayers();
   const z=map.getZoom(),view=map.getBounds().pad(.2),mpp=40075016*K/(256*2**z),s=z<14?7:z<16?8:10;
-  // Sens de course : petits chevrons blancs dans l'épaisseur du trait, un peu décalés d'une course à l'autre
-  R.forEach((c,i)=>{if(sel!==i)return;
-    const gap=60*mpp;
-    for(let d=gap*(.5+(sel<0?i*.22:0)),miss=0;d<c.len-6*mpp;d+=miss?4*mpp:gap){miss=0;const p=at(c,d);if(!view.contains(p.ll))continue;
-      const u=at(c,d-8*mpp).ll,v=at(c,d+8*mpp).ll,y=v[0]-u[0],x=(v[1]-u[1])*K;
-      if(Math.hypot(x,y)*111195<15.5*mpp){miss=1;continue} // virage : on avance jusqu'à une portion droite
-      const ang=Math.atan2(-y,x)*180/Math.PI;
-      L.marker(p.ll,{pane:'a'+i,interactive:false,keyboard:false,zIndexOffset:9000,icon:L.divIcon({className:'ar',iconSize:[s,s],html:`<svg width="${s}" height="${s}" viewBox="0 0 10 10" style="transform:rotate(calc(${ang}deg + var(--b,0deg)))"><path d="M3.2 1.8 6.8 5 3.2 8.2" fill="none" stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>`})}).addTo(arrows)}});
-  if(sel<0){
+  // Sens de course : petits chevrons blancs dans l'épaisseur du trait
     // double sens : les chevrons alternent
     NET.forEach(e=>{const v=shown(e);if(!v.length||e.len<22*mpp)return;const dir=v.reduce((a,c)=>a|e.c[c.d],0),gap=70*mpp;let n=0;
       for(let d=Math.min(gap/2,e.len/2),miss=0;d<e.len-6*mpp;d+=miss?4*mpp:gap){miss=0;
@@ -146,7 +138,7 @@ function decorate(){
         const back=dir===2||dir===3&&n%2,ang=Math.atan2(-y,x)*180/Math.PI+(back?180:0);n++;
         if(!view.contains(p.ll))continue;
         L.marker(p.ll,{pane:'neta',interactive:false,keyboard:false,zIndexOffset:9000,icon:L.divIcon({className:'ar',iconSize:[s+1,s+1],html:`<svg width="${s+1}" height="${s+1}" viewBox="0 0 10 10" style="transform:rotate(calc(${ang}deg + var(--b,0deg)))"><path d="M3.2 1.8 6.8 5 3.2 8.2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`})}).addTo(arrows)}});
-    return}
+  if(sel<0)return;
   const c=R[sel],step=[1,2,5,10,20].find(k=>k*1000>90*mpp)||20;
   for(let k=step;k*1000<c.len;k+=step){const p=at(c,k*1000);if(!view.contains(p.ll))continue;
     // un kilomètre qui tombe sur un rond de séparation est décalé au-dessus
@@ -270,17 +262,20 @@ function high(l,text){
   ls.forEach(([g,c])=>L.polyline(g,{pane:'hl',renderer:hr,interactive:false,color:c,weight:7,smoothFactor:0}).addTo(hl));
   $('hlt').innerHTML=text;if(follow){follow=false;paint()}map.fitBounds(B,{padding:[30,40],animate:false});
 }
-$('hlb').onclick=()=>{high();tool('plan',true)};
+let from='plan';$('hlb').onclick=()=>{high();tool(from,true)};
 // Deux outils, un seul à l'écran : la carte, ou le balisage
 const ctx={high,go,tool,notes:l=>drawNotes(l),at:(i,d)=>{back();map.setView(at(R[i],d*R[i].len/R[i].tot).ll,16,{animate:false})},save:()=>{EV.save();update()}};
-const back=()=>{$('hlb').hidden=false;$('hlt').textContent='Depuis le plan';map.invalidateSize({pan:false})};
-function tool(t,keep){const p=t==='plan';$('plan').hidden=!p;['map','panel'].forEach(k=>$(k).hidden=p);if(p){$('list').hidden=true;$('hlb').hidden=true;if(!keep){ctx.draw();$('plan').scrollTop=0}}else map.invalidateSize({pan:false});
+const back=()=>{from='plan';$('hlb').lastElementChild.textContent='Retour au plan';$('hlb').hidden=false;$('hlt').textContent='Depuis le plan';map.invalidateSize({pan:false})};
+function tool(t,keep){const p=t!=='map',q=t==='fix'?'fix':'plan';$('plan').hidden=t!=='plan';$('fix').hidden=t!=='fix';['map','panel'].forEach(k=>$(k).hidden=p);if(p){$('list').hidden=true;$('hlb').hidden=true;if(!keep){t==='fix'?fix.render():ctx.draw();$(q).scrollTop=0}}else map.invalidateSize({pan:false});
   [...$('tools').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))}
 $('tools').onclick=e=>{const b=e.target.closest('button');if(!b)return;high();tool(b.dataset.t)};
 // Messages rattachés à un lieu : un « ! » sur la carte, le texte au toucher
 const tips=L.layerGroup().addTo(map);
 function drawNotes(l){tips.clearLayers();l.forEach(o=>{const seen=[];o.spots.forEach(s=>{const c=R[s.ci],q=at(c,(s.a+s.b)/2*c.len/c.tot).ll;if(seen.some(p=>map.distance(p,q)<200))return;seen.push(q);
   L.marker(q,{title:o.text,alt:'Message',zIndexOffset:800,icon:L.divIcon({className:'nt',iconSize:[40,40],html:'<i>!</i>'})}).bindPopup(`<p style="margin:0;font-size:15px">${esc(o.text)}</p>`,{autoPanPadding:[20,20]}).addTo(tips)})})}
-baliser(EV,ctx);tool('map');
+// Traces : écarts à fusionner et GPX à jour
+const fix=corriger(EV,{ravs:i=>ravs(COURSES[i]).map(o=>({...o,q:at(R[i],o.k*1000).ll})),view:ll=>{back();from='fix';$('hlb').lastElementChild.textContent='Retour aux traces';$('hlt').textContent='';if(on.size<R.length){R.forEach((_,i)=>on.add(i));update()}tool('map');$('hlb').hidden=false;map.invalidateSize({pan:false});if(follow){follow=false;paint()}map.setView(ll,18,{animate:false})}});
+$('sh-gpx').onclick=()=>{$('shb').hidden=true;fix.send()};
+baliser(EV,ctx);let t0='map';try{t0=sessionStorage.getItem('tt:tool')||t0;sessionStorage.removeItem('tt:tool')}catch{}tool(t0);
 self.__go=go;self.__map=map;self.__ev=EV;self.__heading=h=>{drawn=0;heading(h,1)};
 }

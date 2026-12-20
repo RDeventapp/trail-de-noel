@@ -79,7 +79,8 @@ function analyse(cs,o={}){
     for(let i=n-1;i>=0;i--){r[i]=lay[i][j].v;j=lay[i][j].b}
     return r;
   }
-  const route=S.map((o,c)=>{
+  // la trace la plus détaillée sert de référence : les autres se calent dessus
+  const route=[];cs.map((c,i)=>[c.p.length/c.len,i]).sort((a,b)=>b[0]-a[0]).forEach(([,c])=>{const o=S[c];
     const first=V.length?follow(c,i=>near(...o.s[i])):new Int32Array(o.s.length).fill(-1);
     // puis le parcours par rapport à lui-même (boucles, allers-retours)
     const base=V.length,id=new Int32Array(o.s.length);
@@ -90,7 +91,7 @@ function analyse(cs,o={}){
     const self=follow(c,mine);
     for(let i=0;i<id.length;i++)if(first[i]<0&&self[i]>=0){let v=self[i],n=0;while(V[v].to!==undefined&&n++<9)v=V[v].to;if(v!==id[i]){V[id[i]].to=v;id[i]=v}}
     for(let v=base;v<V.length;v++)if(V[v].to===undefined)put(V[v],v);
-    return id});
+    route[c]=id});
   // --- graphe : arêtes entre points successifs
   const E=new Map(),ek=(a,b)=>a<b?a+'_'+b:b+'_'+a,adj=new Map(),P=[];
   const link=(a,b,c)=>{const k=ek(a,b);let e=E.get(k);if(!e){E.set(k,e={a:Math.min(a,b),b:Math.max(a,b),c:{}});for(const[x,y]of[[a,b],[b,a]]){let s=adj.get(x);s||adj.set(x,s=new Set());s.add(y)}}e.c[c]=(e.c[c]||0)|(a<b?1:2)};
@@ -177,8 +178,19 @@ function analyse(cs,o={}){
   ends.forEach(v=>adj.get(v).forEach(w=>seen.has(ek(v,w))||walk(v,w)));E.forEach(e=>seen.has(ek(e.a,e.b))||walk(e.a,e.b));
   // --- part commune
   const shared=P.map((p,c)=>{let a=0,t=0;for(let i=1;i<p.length;i++){const l=p[i][1]-p[i-1][1];t+=l;if(Object.keys(E.get(ek(p[i-1][0],p[i][0])).c).length>1)a+=l}return t?a/t:0});
-  return{NET,INTER:done.map(({ll,k,m})=>({ll,k,m})),shared};
+  // --- tracé de chaque parcours sur ce réseau : même géométrie que la carte, distances du GPX, altitudes du GPX
+  const path=P.map((p,c)=>{
+    const d=p.map(x=>x[1]),n=d.length,g=p.map(([v])=>[V[v].x,V[v].y]);
+    for(let i=1;i<n;){if(d[i]>d[i-1]+.01){i++;continue}let j=i;while(j<n-1&&d[j]<=d[i-1]+.01)j++;const a=i-1,l=[0];for(let k=a+1;k<=j;k++)l.push(l.at(-1)+hyp(g[k][0]-g[k-1][0],g[k][1]-g[k-1][1]));
+      const z=Math.max(d[j],d[a]);for(let k=a+1;k<j;k++)d[k]=d[a]+(z-d[a])*l[k-a]/(l.at(-1)||1);d[j]=z;i=j+1}
+    const f=S[c].f,raw=cs[c].p,R=[0];for(let i=1;i<raw.length;i++)R.push(R[i-1]+step(raw[i-1],raw[i]));const z=R.at(-1)||1;let q=0;
+    const ele=x=>{x=x*f/cs[c].len*z;while(q<R.length-2&&R[q+1]<x)q++;const t=Math.max(0,Math.min(1,(x-R[q])/((R[q+1]-R[q])||1)));return raw[q][2]+(raw[q+1][2]-raw[q][2])*t};
+    const keep=new Uint8Array(n);keep[0]=keep[n-1]=1;const st=[[0,n-1]];
+    while(st.length){const[a,b]=st.pop(),A=g[a],B=g[b],l=hyp(B[0]-A[0],B[1]-A[1]);let m=0,k=-1;for(let i=a+1;i<b;i++){const q=g[i],e=l<.5?hyp(q[0]-A[0],q[1]-A[1]):Math.abs((B[0]-A[0])*(A[1]-q[1])-(A[0]-q[0])*(B[1]-A[1]))/l;if(e>m){m=e;k=i}}if(m>.3){keep[k]=1;st.push([a,k],[k,b])}}
+    let l=0;for(let i=1;i<n;i++)if(keep[i])l=d[i];else if(d[i]-l>50){keep[i]=1;l=d[i]}
+    const o={p:[],dm:[]};for(let i=0;i<n;i++)if(keep[i]){o.p.push([...ll(g[i]),Math.round(ele(d[i])*10)/10]);o.dm.push(d[i]*f)}return o});
+  return{NET,INTER:done.map(({ll,k,m})=>({ll,k,m})),shared,path,G:{P,V,S,xy,ll}};
 }
-return{parse,measure,light,analyse,climb};
+return{parse,measure,light,analyse,climb,step};
 })();
 if(typeof module!=='undefined')module.exports=GEO;

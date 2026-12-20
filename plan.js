@@ -22,7 +22,7 @@ function build({cs,NET,INTER,teams,date,rules={}}){
   const lat0=cs[0].p[0][0],lon0=cs[0].p[0][1],KX=M*Math.cos(lat0*RAD),xy=q=>[(q[1]-lon0)*KX,(q[0]-lat0)*M];
   const R=cs.map(c=>{
     const q=c.p.map(xy),raw=[0];for(let i=1;i<q.length;i++)raw.push(raw[i-1]+Math.hypot(q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]));
-    const k=c.len/(raw.at(-1)||1),D=raw.map(x=>x*k),has=c.p.some(p=>p[2]);
+    if(c.dm)raw.splice(0,raw.length,...c.dm);const k=c.len/(raw.at(-1)||1),D=raw.map(x=>x*k),has=c.p.some(p=>p[2]);
     // effort cumulé, avec le même seuil de 3 m que le dénivelé affiché
     const E=[0];let ref=c.p[0][2]||0,up=0;c.p.forEach((p,i)=>{const e=p[2]||0;if(has){if(e-ref>=3){up+=e-ref;ref=e}else if(ref-e>=3)ref=e}E[i]=D[i]/1000+up/100});
     const at=(A,d)=>{let a=0,b=D.length-1;while(b-a>1){const m=a+b>>1;D[m]<=d?a=m:b=m}const t=(d-D[a])/((D[b]-D[a])||1);return A[a]+(A[b]-A[a])*Math.max(0,Math.min(1,t))};

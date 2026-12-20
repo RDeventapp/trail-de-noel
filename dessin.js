@@ -31,19 +31,22 @@ function model(cs){
     const N=[...W];let hit=0;for(const t of on)for(const end of[0,1]){let w=N[t];if(end)w=[...w].reverse();if(GEO.step(w[0].q,q)>4)continue;
       const n=len(w);if(r>=n)continue;const D=geo(w).d,a=at(w,r),v=[...alt(G,a,null).reverse(),{q:a,k:-1},...w.filter((_,i)=>D[i]>r+.3)];N[t]=end?v.reverse():v;hit++}
     return hit?N:null}
-  // portions d'un parcours couvertes par les traits de surligneur ; l = [{g:[[lat,lng]…],r:rayon en mètres}]
-  function under(w,l){
-    const{x,d}=geo(w),n=d.at(-1),out=[];
-    for(const{g,r}of l){const S=g.map(X);if(S.length<2)continue;
-      let x0=1e12,y0=1e12,x1=-1e12,y1=-1e12;for(const[a,b]of S){x0=Math.min(x0,a-r);x1=Math.max(x1,a+r);y0=Math.min(y0,b-r);y1=Math.max(y1,b+r)}
-      const hit=q=>{if(q[0]<x0||q[0]>x1||q[1]<y0||q[1]>y1)return false;let m=1e9,e=false;for(let i=1;i<S.length;i++){const[s,t]=seg(q,S[i-1],S[i]);if(s<m){m=s;e=i===1&&t===0||i===S.length-1&&t===1}}return m<(e?r*.3:r)};
-      let a=-1,b=-1;const end=()=>{if(a>=0&&b-a>r*2.5)out.push([a,b]);a=-1};
-      for(let i=1;i<x.length;i++){const A=x[i-1],B=x[i];if(Math.max(A[0],B[0])<x0||Math.min(A[0],B[0])>x1||Math.max(A[1],B[1])<y0||Math.min(A[1],B[1])>y1)continue;
-        const L=d[i]-d[i-1],k=Math.max(1,Math.ceil(L/(r*.2)));for(let j=0;j<=k;j++){const t=j/k;if(!hit([A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t]))continue;const D=d[i-1]+L*t;if(a>=0&&D-b>r*2)end();if(a<0)a=D;b=D}}
-      end()}
-    // portions voisines réunies ; un bout de parcours est pris en entier
-    const N=[];out.sort((p,q)=>p[0]-q[0]).forEach(([a,b])=>{const z=N.at(-1),r=l[0].r;z&&a<=z[1]+r?z[1]=Math.max(z[1],b):N.push([a,b])});
-    N.forEach(z=>{if(z[0]<l[0].r)z[0]=0;if(z[1]>n-l[0].r)z[1]=n});return N}
+  // portions d'un parcours couvertes par un trait de surligneur {g:[[lat,lng]…],r:rayon en mètres}
+  function cover(w,{g,r}){
+    const{x,d}=geo(w),S=g.map(X),out=[];let x0=1e12,y0=1e12,x1=-1e12,y1=-1e12;for(const[a,b]of S){x0=Math.min(x0,a-r);x1=Math.max(x1,a+r);y0=Math.min(y0,b-r);y1=Math.max(y1,b+r)}
+    const hit=q=>{if(q[0]<x0||q[0]>x1||q[1]<y0||q[1]>y1)return false;let m=1e9,e=false;for(let i=1;i<S.length;i++){const[s,t]=seg(q,S[i-1],S[i]);if(s<m){m=s;const z=S[t<.5?i-1:i];e=(i===1&&t===0||i===S.length-1&&t===1)&&hyp(q[0]-z[0],q[1]-z[1])}}return m<r&&(e===false||!beyond(q))};
+    // au-delà des bouts du trait, rien n'est pris
+    const A=S[0],B=S.at(-1),a2=S[Math.min(3,S.length-1)],b2=S[Math.max(0,S.length-4)],past=(q,p,o)=>(q[0]-p[0])*(p[0]-o[0])+(q[1]-p[1])*(p[1]-o[1])>r*.25*hyp(p[0]-o[0],p[1]-o[1]),beyond=q=>past(q,A,a2)||past(q,B,b2);
+    let a=-1,b=-1;const end=()=>{if(a>=0&&b>a)out.push([a,b]);a=-1};
+    for(let i=1;i<x.length;i++){const P=x[i-1],Q=x[i];if(Math.max(P[0],Q[0])<x0||Math.min(P[0],Q[0])>x1||Math.max(P[1],Q[1])<y0||Math.min(P[1],Q[1])>y1)continue;
+      const L=d[i]-d[i-1],k=Math.max(1,Math.ceil(L/(r*.15)));for(let j=0;j<=k;j++){const t=j/k;if(!hit([P[0]+(Q[0]-P[0])*t,P[1]+(Q[1]-P[1])*t]))continue;const D=d[i-1]+L*t;if(a>=0&&D-b>r*2)end();if(a<0)a=D;b=D}}
+    end();return out}
+  // un trait prend les portions qu'il suit ; une trace seulement croisée est laissée
+  function under(W,on,ink){
+    const M=new Map(on.map(j=>[j,[]]));
+    for(const s of ink){const l=on.map(j=>[j,cover(W[j],s)]),best=Math.max(0,...l.flatMap(([,v])=>v.map(([a,b])=>b-a))),min=Math.min(s.r*2.6,best*.6);l.forEach(([j,v])=>M.get(j).push(...v.filter(([a,b])=>b-a>=min).map(v=>[...v,s.r])))}
+    return[...M].map(([j,v])=>{const n=len(W[j]),N=[];v.sort((p,q)=>p[0]-q[0]).forEach(([a,b,r])=>{const z=N.at(-1);z&&a<=z[1]+r*.5?z[1]=Math.max(z[1],b):N.push([a,b])});
+      N.forEach(z=>{if(z[0]<8)z[0]=0;if(z[1]>n-8)z[1]=n});return[j,N]}).filter(x=>x[1].length)}
   // supprime ces portions : les deux côtés se rejoignent en ligne droite
   function drop(w,l){
     const{d}=geo(w),n=d.at(-1),v=[];let u=-1;
@@ -81,14 +84,22 @@ function dessiner(EV,m){
     on.forEach(i=>[W[i][0],W[i].at(-1)].forEach(x=>L.circleMarker([x.q[0],x.q[1]],o({radius:6,color:'#fff',weight:2,fillColor:INK,fillOpacity:1})).addTo(base)));
     sketch();handles();bar()}
   // surligneur : un doigt surligne, deux doigts déplacent et zooment la carte
-  const found=()=>ink.length?[...m.on].map(j=>[j,mo.under(W[j],ink)]).filter(x=>x[1].length):[];
-  function glow(){found().forEach(([j,l])=>l.forEach(([p,q])=>L.polyline(LL(mo.cut(W[j],p,q)),o({color:'#ff2bd6',weight:16,opacity:.75})).addTo(tmp)))}
-  const fingers=new Set(),where=e=>{const q=map.containerPointToLatLng(map.mouseEventToContainerPoint(e));return[q.lat,q.lng]};
-  function down(e){if(mode!=='cut'||e.button>0||e.target.closest('.leaflet-control'))return;fingers.add(e.pointerId);
-    if(fingers.size>1){if(pen){ink.pop();pen=null;draw()}return}
-    pen={g:[where(e)],r:20*mpp()};ink.push(pen)}
-  function slide(e){if(!pen||fingers.size>1||!fingers.has(e.pointerId))return;const q=where(e);if(GEO.step(pen.g.at(-1),q)<3*mpp())return;pen.g.push(q);if(!pen.f)pen.f=requestAnimationFrame(()=>{if(pen){pen.f=0;sketch()}})}
-  function up(e){fingers.delete(e.pointerId);if(!pen)return;const n=found().length;if(pen.g.length<2||!n||!mo||![...m.on].some(j=>mo.under(W[j],[pen]).length))ink.pop();pen=null;draw()}
+  const found=l=>(l||ink).length?mo.under(W,[...m.on],l||ink):[];
+  function glow(){
+    ink.forEach(s=>L.polyline(LL(s.g),o({color:'#ff2bd6',weight:26,opacity:.28})).addTo(tmp));
+    found().forEach(([j,l])=>l.forEach(([p,q])=>L.polyline(LL(mo.cut(W[j],p,q)),o({color:'#ff2bd6',weight:14,opacity:.85})).addTo(tmp)))}
+  // événements tactiles directs : sur iPhone, ils ne sont pas interrompus par le défilement de Safari
+  const where=e=>{const q=map.containerPointToLatLng(map.mouseEventToContainerPoint(e));return[q.lat,q.lng]};
+  const ctl=e=>e.target.closest?.('.leaflet-control');
+  const begin=p=>{pen={g:[where(p)],r:22*mpp()};ink.push(pen)};
+  const trail=p=>{const q=where(p);if(GEO.step(pen.g.at(-1),q)<2*mpp())return;pen.g.push(q);if(!pen.f)pen.f=requestAnimationFrame(()=>{if(pen){pen.f=0;sketch()}})};
+  const lift=()=>{if(!pen)return;const p=pen;pen=null;if(p.g.length<2||!found([p]).length){ink=ink.filter(x=>x!==p);toast('Aucune trace surlignée',1500)}draw()};
+  const drop=()=>{if(pen){ink=ink.filter(x=>x!==pen);pen=null;draw()}};
+  const pad={
+    touchstart(e){if(mode!=='cut'||ctl(e))return;if(e.touches.length>1)return drop();e.preventDefault();begin(e.touches[0])},
+    touchmove(e){if(mode!=='cut'||!pen)return;if(e.touches.length>1)return drop();e.preventDefault();trail(e.touches[0])},
+    touchend(){if(mode==='cut')lift()},touchcancel(){if(mode==='cut')lift()},
+    mousedown(e){if(mode!=='cut'||e.button||ctl(e))return;e.preventDefault();begin(e)},mousemove(e){if(pen)trail(e)},mouseup(){lift()},mouseleave(){lift()}};
   const wipe=()=>{const N=[...W];let k=0;found().forEach(([j,l])=>{const v=mo.drop(W[j],l);if(v){N[j]=v;k=1}});if(!k)return toast('Impossible de supprimer tout le parcours',2500);put(N)};
   const atEnd=()=>a&&a.some(c=>c.end);
   function sketch(){tmp.clearLayers();if(mode==='cut')return glow();if(!a)return;if(pts.length)L.polyline(LL([a[0].q,...pts]),o({color:'#fff',weight:8})).addTo(tmp),L.polyline(LL([a[0].q,...pts]),o({color:INK,weight:4,dashArray:'8 7'})).addTo(tmp);pts.forEach(q=>dotAt(q,INK));dotAt(a[0].q)}
@@ -126,12 +137,12 @@ function dessiner(EV,m){
         k.on('dragend',()=>put(p===null||n===null?mo.tip(W,[...m.on],q,[g()],Math.abs((p??n)-D)):mo.swap(W,[...m.on],j,p,n,[g()])))})}}
   const hypot=Math.hypot;
   function open(ll,only){
-    live=true;W=mo.W0;st.length=0;a=null;pts=[];ink=[];pen=null;fingers.clear();mode='draw';m.enter();$('carte').classList.add('edit');$('ed').hidden=$('e-st').hidden=false;
-    [base,tmp,pins].forEach(g=>g.addTo(map));map.doubleClickZoom.disable();map.on('click',tap);const C=map.getContainer();C.addEventListener('pointerdown',down);C.addEventListener('pointermove',slide);['pointerup','pointercancel'].forEach(k=>addEventListener(k,up));map.on('moveend zoomend',view);
+    live=true;W=mo.W0;st.length=0;a=null;pts=[];ink=[];pen=null;mode='draw';m.enter();$('carte').classList.add('edit');$('ed').hidden=$('e-st').hidden=false;
+    [base,tmp,pins].forEach(g=>g.addTo(map));map.doubleClickZoom.disable();map.on('click',tap);const C=map.getContainer();Object.entries(pad).forEach(([k,f])=>C.addEventListener(k,f,{passive:false}));map.on('moveend zoomend',view);
     if(only!=null){m.on.clear();m.on.add(only)}else EV.cs.forEach((_,i)=>m.on.add(i));m.update();
     ll?map.setView(ll,18,{animate:false}):map.fitBounds(L.latLngBounds(LL(W[only??0].map(x=>x.q))),{padding:[24,24],animate:false});draw()}
   function view(){handles();bar()}
-  function shut(){live=false;map.off('click',tap);const C=map.getContainer();C.removeEventListener('pointerdown',down);C.removeEventListener('pointermove',slide);['pointerup','pointercancel'].forEach(k=>removeEventListener(k,up));map.dragging.enable();map.off('moveend zoomend',view);map.doubleClickZoom.enable();[base,tmp,pins].forEach(g=>{g.clearLayers();g.remove()});$('carte').classList.remove('edit');$('ed').hidden=$('e-st').hidden=true;m.leave()}
+  function shut(){live=false;map.off('click',tap);const C=map.getContainer();Object.entries(pad).forEach(([k,f])=>C.removeEventListener(k,f));map.dragging.enable();map.off('moveend zoomend',view);map.doubleClickZoom.enable();[base,tmp,pins].forEach(g=>{g.clearLayers();g.remove()});$('carte').classList.remove('edit');$('ed').hidden=$('e-st').hidden=true;m.leave()}
   $('ed').onclick=e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.m){mode=b.dataset.m;a=null;pts=[];ink=[];return draw()}
     if(b.id==='e-un'){if(ink.length)ink.pop();else if(pts.length)pts=pts.slice(0,-1);else if(a)a=null;else if(st.length)W=st.pop();return draw()}

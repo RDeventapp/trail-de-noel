@@ -10,14 +10,20 @@ function read(text,ev,n,inter){
   const ret=/debalis|retir|enlev|ramass|recuper/.test(t),pos=/(^|[^e])balis(er|ez|age|ons)|\bmettre\b|installer|\bpos(e|er|ez|es)\b|flech|panneau|marque|marquage|peinture|jalon/.test(t.replace(/debalis\w*/g,'')),sur=/benevol|\bpostes?\b|signaleur|travers|surveill|secours|\bgarder\b/.test(t);
   if(pos)o.steps.push('pose');if(sur)o.steps.push('poste');if(ret)o.steps.push('retire');if(!o.steps.length)o.steps=['pose','poste','retire'];
   // limite d'heure
-  const h=/(\d{1,2})(?:\s*h\s*(\d\d)?|:(?=\d\d)(\d\d))(?![a-z0-9])/.exec(t);
-  if(h&&+h[1]<25&&(pos||ret)&&!(pos&&ret)){
-    const neg=/\b(pas|rien|jamais|aucune?)\b|interdi/.test(t),be=/\bavant\b|jusqu|\bpour\b|au plus tard/.test(t),af=/a partir|\bdes\b|\bapres\b/.test(t);
-    if(be!==af){const d0=ev.date?new Date(ev.date+'T12:00').getDay():-1,w=JR.findIndex(j=>t.includes(j));let j=ret?n-1:0;
+  const pm={matin:8,midi:12,'apres midi':14,soir:18,nuit:21},w0=t.replace(/apres[\s-]midi/g,'apresmidi'),pd=/\b(matin|midi|apresmidi|soir|nuit)\b/.exec(w0);
+  const h=/(\d{1,2})(?:\s*h\s*(\d\d)?|:(?=\d\d)(\d\d))(?![a-z0-9])/.exec(t),w=JR.findIndex(j=>t.includes(j));
+  const beg=/\b(commenc|debut|demarr)/.test(t),fin=/\b(fini|termin|acheve)/.test(t);
+  // une heure, un moment de la journée, ou juste un jour quand on parle de commencer ou de finir
+  const tm=h&&+h[1]<25?+h[1]*60+ +(h[2]||h[3]||0):pd?pm[pd[1].replace('apresmidi','apres midi')]*60:(beg||fin)&&(w>=0||t.includes('veille'))?(beg?0:1439):null;
+  if(tm!==null&&(pos||ret)&&!(pos&&ret)){
+    let neg=/\b(pas|rien|jamais|aucune?)\b|interdi/.test(t),be=/\bavant\b|jusqu|\bpour\b|au plus tard/.test(t),af=/a partir|\bdes\b|\bapres\b/.test(w0);
+    if(!be&&!af){be=fin&&!beg;af=beg}
+    const tz=h||!pd||be===neg?tm:{matin:12,midi:12,apresmidi:18,soir:22,nuit:24}[pd[1]]*60; // « fini vendredi soir » : fin du moment, pas son début
+    if(be!==af){const d0=ev.date?new Date(ev.date+'T12:00').getDay():-1;let j=ret?n-1:0;
       if(t.includes('veille'))j=-1;else if(/lendemain/.test(t))j=n;
       else if(w>=0&&d0>=0){const k=(w-d0+7)%7;j=k<n?k:ret?k:k-7} // hors des jours de course : avant pour la pose, après pour le retrait
-      o.lim={on:ret?'retire':'pose',max:be!==neg,t:j*1440+ +h[1]*60+ +(h[2]||h[3]||0)}}
-    t=t.replace(h[0],' ')}
+      o.lim={on:ret?'retire':'pose',max:be!==neg,t:j*1440+tz}}
+    if(h)t=t.replace(h[0],' ')}
   // lieu
   const cs=ev.cs.map((c,i)=>({i,c,w:nz(c.n).trim(),l:nz(c.lab)})),who=new Set();
   cs.forEach(x=>{if(x.w.length>2&&word(t,x.w)||new RegExp('(?:^|[^0-9,.])(?<!km )'+x.l.replace('.','\\.')+'\\s?km(?![a-z0-9])').test(t)||new RegExp('\\b(?:du|le|sur le)\\s'+x.l+'(?![0-9,.h])').test(t))who.add(x.i)});

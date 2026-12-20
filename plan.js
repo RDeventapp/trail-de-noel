@@ -103,15 +103,17 @@ function build({cs,NET,INTER,teams,date,rules={}}){
         for(const o of s.bits)for(const v of o.v)go=Math.min(go,due(v.e)-acc-work(s,s.a,o.m)-2*cost(o));acc+=full(s)});
       const bits=g.flatMap(s=>s.bits);return{n:i+1,s:g,bits,dur:acc,go,end:go+acc,day,eve:go<day*1440+day0+15,len:[...g,...bits].reduce((a,s)=>a+s.b-s.a,0)}})}
   // une équipe tient-elle dans le créneau autorisé ? (de jour, quand elle commence avant le jour de course)
-  const fits=j=>{if(rules.pmin===undefined)return true;if(j.go<rules.pmin)return false;if(!j.eve)return true;const d=(j.day-1)*1440,a=Math.max(d+day0,rules.pmin),b=d+(S?S.dn:1140);return b-a>=j.dur||rules.pmin<=d-1440&&j.dur<=1080};
+  const fits=j=>{if(rules.pmin===undefined)return true;if(j.go<rules.pmin)return false;if(!j.eve)return true;const d=(j.day-1)*1440;if(rules.pmin>=d+960)return true;const a=Math.max(d+day0,rules.pmin),b=d+(S?S.dn:1140);return b-a>=j.dur||rules.pmin<=d-1440&&j.dur<=1080};
   // --- Effectif : le plus petit nombre d'équipes pour chaque façon de faire
   const NT=15,all_=Array.from({length:NT},(_,i)=>{const J=split(i+1);return{n:i+1,max:Math.max(...J.map(j=>j.dur)),am:!J.some(j=>j.eve),ok:J.every(fits)}}),can=all_.some(o=>o.ok),pick=f=>all_.find(o=>(o.ok||!can)&&f(o));
   const fit=can?pick(()=>true).n:0,crew=[];
+  // pose qui commence le soir : finir avant minuit
+  const eveN=rules.pmin<0&&((rules.pmin%1440)+1440)%1440>=960,cap=eveN?Math.max(180,1440-((rules.pmin%1440)+1440)%1440):480;
   const add=(k,o)=>{if(o&&!crew.some(c=>c.n===o.n))crew.push({k:o.am?'am':k,n:o.n,dur:o.max})};
-  const A=pick(o=>o.am),B=pick(o=>o.max<=480),H=pick(o=>o.max<=270);
-  add('2j',pick(o=>o.max<=960&&o.max>480));add('1j',B);add(A?'am':'half',A||H);
+  const A=pick(o=>o.am),B=pick(o=>o.max<=cap),H=pick(o=>o.max<=270);
+  if(!eveN)add('2j',pick(o=>o.max<=960&&o.max>480));add('1j',B);add(A?'am':'half',A||H);
   // baliser tard limite les arrachages : le matin même si 4 équipes suffisent, sinon une seule journée la veille
-  const best=(A&&A.n<=4?A:B||A||H||all_.find(o=>o.max<=480)||all_[NT-1]).n;teams=teams||best;
+  const best=(A&&A.n<=4?A:B||A||H||all_.find(o=>o.max<=cap)||all_[NT-1]).n;teams=teams||best;
   const jobs=split(teams),all=jobs.reduce((a,j)=>a+j.dur,0);
   jobs.forEach(j=>j.ok=fits(j));
   const t0=Math.min(...R.map(c=>c.t0));
@@ -168,7 +170,7 @@ function build({cs,NET,INTER,teams,date,rules={}}){
   const hits=(sp,ps)=>{const q=sp.flatMap(spot);return ps.some(({ci,a,b})=>{const c=R[ci];for(let d=a;;d+=40){d=Math.min(d,b);const x=c.x(d),y=c.y(d);if(q.some(p=>Math.hypot(p[0]-x,p[1]-y)<60))return true;if(d>=b)return false}})};
   const when=sp=>{const q=sp.flatMap(spot),w=[];R.forEach((c,ci)=>{let r=null;for(let d=0;d<=c.len;d+=40){const x=c.x(d),y=c.y(d);if(q.some(p=>Math.hypot(p[0]-x,p[1]-y)<60)){r??=[c.T1(d)-VER,0,ci];r[1]=c.TN(d)}else if(r){w.push(r);r=null}}if(r)w.push(r)});
     const win=[];w.sort((a,b)=>a[0]-b[0]).forEach(([a,b])=>{const l=win.at(-1);l&&a-l[1]<180?l[1]=Math.max(l[1],b):win.push([a,b])});return{win,who:[...new Set(w.map(x=>x[2]))].sort()}};
-  return{hits,when,R,N,jobs,teams,best,crew,fit,sweep,steps,duos:duo.length,gates,posts,hold,seps,net,sum:R.reduce((a,c)=>a+c.len,0),night,S,t0,all,
+  return{hits,when,R,N,jobs,teams,best,crew,eveN,fit,sweep,steps,duos:duo.length,gates,posts,hold,seps,net,sum:R.reduce((a,c)=>a+c.len,0),night,S,t0,all,
     kit:{day:ten((net-nl)/100+(INTER.length-ni)*6),night:nl?ten(nl/50+ni*6):0,sep:seps.length,gate:gates.length*2-gates.filter(g=>g.end).length}};
 }
 return{build,hm,min,sun,AV,VER,V1,VN,VB};

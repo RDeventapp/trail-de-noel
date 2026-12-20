@@ -34,11 +34,12 @@ function check(e){
   return{id:e.id,ro:e.ro?1:0,ok:(Array.isArray(e.ok)?e.ok:[]).slice(0,300).filter(k=>/^[ep][-\d.,]{5,40}$/.test(k)),refl:!!e.refl,rev:e.rev>1&&e.rev<5?e.rev:1,msg:(Array.isArray(e.msg)?e.msg:[]).slice(0,40).map(m=>t(m,240).trim()).filter(Boolean),src:/^[a-z0-9]{4,20}$/.test(e.src)?e.src:'',teams:Number.isInteger(e.teams)&&e.teams>0?Math.min(15,e.teams):null,nom:t(e.nom,80),lieu:t(e.lieu,60),date:ISO.test(e.date)?e.date:'',fin:ISO.test(e.fin)?e.fin:'',cs:e.cs.slice(0,20).map((c,i)=>{
     const p=typeof c.p==='string'?unpack(c.p):c.p;
     if(!Array.isArray(p)||p.length<2||!p.every(q=>q.length===3&&q.every(Number.isFinite)&&Math.abs(q[0])<=85&&Math.abs(q[1])<=180))throw Error('tracé invalide');
-    return{n:t(c.n,60),c:/^#[0-9a-f]{6}$/i.test(c.c)?c.c:COL[i%COL.length],h:/^\d\d:\d\d$/.test(c.h)?c.h:'',r:t(c.r,200),v:c.v>0&&c.v<20?c.v:null,j:J(c.j)??0,f:HH(c.f),fj:J(c.fj),fe:c.fe?1:0,b:(Array.isArray(c.b)?c.b:[]).slice(0,20).map(x=>[num(x?.[0]),HH(x?.[1]),J(x?.[2]),x?.[3]?1:0]),p,...(typeof c.o==='string'&&c.o.length<9e5&&!/[^?-~]/.test(c.o)?{o:c.o}:{}),len:num(c.len)||1,up:num(c.up),dn:num(c.dn),hi:num(c.hi),lo:num(c.lo)}})};
+    return{n:t(c.n,60),c:/^#[0-9a-f]{6}$/i.test(c.c)?c.c:COL[i%COL.length],h:/^\d\d:\d\d$/.test(c.h)?c.h:'',r:t(c.r,200),v:c.v>0&&c.v<20?c.v:null,j:J(c.j)??0,f:HH(c.f),fj:J(c.fj),fe:c.fe?1:0,b:(Array.isArray(c.b)?c.b:[]).slice(0,20).map(x=>[num(x?.[0]),HH(x?.[1]),J(x?.[2]),x?.[3]?1:0]),p,...(typeof c.o==='string'&&c.o.length<9e5&&!/[^?-~]/.test(c.o)?{o:c.o}:{}),...(Array.isArray(c.oi)&&c.oi.length===5&&c.oi[0]>0?{oi:c.oi.map(num)}:{}),...(Array.isArray(c.os)&&c.os.length===4?{os:c.os.map(x=>t(x,3000))}:{}),...(c.d0>0?{d0:+c.d0}:{}),len:num(c.len)||1,up:num(c.up),dn:num(c.dn),hi:num(c.hi),lo:num(c.lo)}})};
 }
 const heure=h=>h?h.replace(':','h'):'';
 // Étiquette courte d'un parcours : sa distance, arrondie
-function labels(cs){const f=c=>{const k=c.len/1000;return k<9.95?fr(k.toFixed(1).replace('.0','')):String(Math.round(k))},a=cs.map(f);
+// (une petite correction de trace ne change pas le nom du parcours)
+function labels(cs){cs=cs.map(c=>({len:c.d0&&Math.abs(c.len-c.d0)<c.d0*.03?c.d0:c.len}));const f=c=>{const k=c.len/1000;return k<9.95?fr(k.toFixed(1).replace('.0','')):String(Math.round(k))},a=cs.map(f);
   return a.map((x,i)=>a.filter(y=>y===x).length>1&&cs[i].len>=9950?fr((cs[i].len/1000).toFixed(1)):x)}
 
 // --- Partage : tout l'événement tient dans le lien
@@ -46,7 +47,7 @@ const b64=u=>{let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...
 const unb=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
 const pipe=async(u,T,k)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new T(k))).arrayBuffer());
 // clé du lien : p = copie modifiable, v = lecture seule ; cassis et cassis-v pour le dossier déjà dans le site
-const toLink=(e,ro)=>enc(ro||e.ro?'v':'p',{...e,...(ro||e.ro?{ro:1}:{}),cs:e.cs.map(({o,...c})=>({...c,p:pack(c.p)}))});
+const toLink=(e,ro)=>enc(ro||e.ro?'v':'p',{...e,...(ro||e.ro?{ro:1}:{}),cs:e.cs.map(({o,oi,os,...c})=>({...c,p:pack(c.p)}))});
 async function enc(k,o){
   const u=new TextEncoder().encode(JSON.stringify(o)),z=self.CompressionStream;
   return location.origin+location.pathname+'#'+k+'='+(z?'z'+b64(await pipe(u,z,'deflate-raw')):'j'+b64(u))}
@@ -151,7 +152,9 @@ function stage(){$('carte').hidden=false;document.documentElement.classList.add(
 async function show(e){
   stage();if(!e.ro)await known(e);$('event').textContent='Analyse des parcours…';
   setTimeout(()=>{
-    const lab=labels(e.cs),r=GEO.analyse(e.cs),again=()=>{try{STORE.put(e)}catch{return toast('Sauvegarde impossible sur ce téléphone')}try{sessionStorage.setItem('tt:tool','fix')}catch{}location.reload()};
+    const lab=labels(e.cs),r=GEO.analyse(e.cs),again=v=>{try{STORE.put(e)}catch{return toast('Sauvegarde impossible sur ce téléphone')}try{sessionStorage.setItem('tt:tool',v?'map':'fix');if(v)sessionStorage.setItem('tt:view',JSON.stringify(v))}catch{}location.reload()},
+      // nouvelle trace : ravitos et barrières restent au même endroit, leurs kilomètres suivent
+      trace=(c,p,len)=>{const k=DESSIN.follow(c.p,c.len,p,len);c.r=c.r.replace(/\d+(?:[.,]\d+)?/g,v=>{const x=parseFloat(v.replace(',','.')),y=x*1000<c.len?k(x):x;return y===x?v:fr(y)});c.b=c.b.map(b=>b[0]?[k(b[0]),...b.slice(1)]:b);c.p=p;c.len=len};
     const E={...e,NET:r.NET,INTER:r.INTER,cs:e.cs.map((c,i)=>({...c,...r.path[i],d:String(i),lab:lab[i],b:(c.b||[]).map(b=>[...b])}))};
     // corrections de traces : la trace d'origine (o) est gardée, pour pouvoir revenir en arrière
     if(!e.ro)E.tr={cs:e.cs,list:TRACES.find(e.cs,r).filter(x=>!e.ok.includes(x.k)),done:e.cs.some(c=>c.o),
@@ -160,7 +163,8 @@ async function show(e){
         for(let n=0;ops.length&&n<3;n++){const N=TRACES.apply(e.cs,ops),hit=new Set(ops.map(o=>o.ci));e.cs.forEach((c,i)=>{if(!hit.has(i))return;c.o??=pack(c.p);c.p=N[i]});
           if(near.length)ops=TRACES.find(e.cs,GEO.analyse(e.cs)).filter(x=>x.t==='ecart'&&!e.ok.includes(x.k)&&near.some(q=>GEO.step(q,x.ll)<60)).flatMap(x=>x.opt[0].ops);else ops=[]}
         again()},30)},
-      undo(){e.cs.forEach(c=>{if(c.o){c.p=unpack(c.o);delete c.o}});e.ok=[];again()}};
+      put(N,v){for(const i in N){const c=e.cs[i],a=GEO.measure(c.p),b=GEO.measure(N[i].p);c.o??=pack(c.p);const s=()=>[c.r,JSON.stringify(c.b)],u=s();if(!c.oi)c.os=[...u,...u];else if(c.os&&(c.os[2]!==u[0]||c.os[3]!==u[1]))delete c.os;c.oi??=[c.len,c.up,c.dn,c.hi,c.lo];c.d0??=c.len;trace(c,N[i].p,N[i].len);if(c.os)c.os=[c.os[0],c.os[1],...s()];if(c.up!=null&&b.up!=null)['up','dn','hi','lo'].forEach(k=>c[k]=Math.max(0,c[k]+b[k]-a[k]))}again(v)},
+      undo(){e.cs.forEach(c=>{if(!c.o)return;const i=c.oi||[c.len,c.up,c.dn,c.hi,c.lo];const s=c.os&&c.os[2]===c.r&&c.os[3]===JSON.stringify(c.b)?c.os:null;trace(c,unpack(c.o),i[0]);if(s){c.r=s[0];c.b=JSON.parse(s[1])}delete c.os;[,c.up,c.dn,c.hi,c.lo]=i;delete c.o;delete c.oi});e.ok=[];again()}};
     E.save=()=>{e.teams=E.teams;e.msg=E.msg;E.cs.forEach((c,i)=>Object.assign(e.cs[i],{h:c.h,j:c.j,r:c.r,f:c.f,fj:c.fj,fe:c.fe,b:c.b,v:c.v}));try{STORE.put(e)}catch{toast('Sauvegarde impossible sur ce téléphone')}};openMap(E);
     $('share').onclick=()=>shareBox(e.nom,ro=>toLink(e,ro),e.ro)},30);
 }

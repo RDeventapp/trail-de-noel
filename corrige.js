@@ -17,15 +17,19 @@ function corriger(EV,ctx){
     F.forEach((f,i)=>setTimeout(()=>{const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)},i*400))}
   function render(){
     const n=[...pick.values()].filter(v=>v!==undefined).length,all=L.filter(x=>x.t!=='pole');
-    box.innerHTML=`${L.length?`<div class="hero"><b>${L.length} ${L.length>1?'écarts':'écart'}</b>${all.length?`<button class="pdf" data-all="1">Tout choisir</button>`:''}</div>${L.map((x,i)=>{const[a,b]=title(x),v=pick.get(x.k);return`<div class="fx"><button data-see="${i}" aria-label="Voir sur la carte"><canvas data-c="${i}" height="220"></canvas></button><div><p class="ln2"><b>${a}</b><i>${b}</i></p><div class="op">${opts(x).map((o,j)=>`<button data-x="${i}" data-o="${j}" aria-pressed="${v===j}">${o}</button>`).join('')}<button data-x="${i}" data-o="-1" aria-pressed="${v===-1}">${x.t==='pointe'?'Garder':'Ne pas fusionner'}</button></div></div></div>`}).join('')}`:T?'<div class="hero"><b>Aucun écart</b></div>':''}
+    box.innerHTML=`${L.length?`<div class="hero"><b>${L.length} ${L.length>1?'écarts':'écart'}</b>${all.length?`<button class="pdf" data-all="1">Tout choisir</button>`:''}</div>${L.map((x,i)=>{const[a,b]=title(x),v=pick.get(x.k);return`<div class="fx"><button data-see="${i}" aria-label="Voir sur la carte"><canvas data-c="${i}" height="220"></canvas></button><div><p class="ln2"><b>${a}</b><i>${b}</i></p><div class="op">${opts(x).map((o,j)=>`<button data-x="${i}" data-o="${j}" aria-pressed="${v===j}">${o}</button>`).join('')}<button data-x="${i}" data-o="-1" aria-pressed="${v===-1}">${x.t==='pointe'?'Garder':'Ne pas fusionner'}</button><button data-ed="${i}">Dessiner</button></div></div></div>`}).join('')}`:T?'<div class="hero"><b>Aucun écart</b></div>':''}
 <h3 class="dy">GPX à jour</h3>
-${EV.cs.map((c,i)=>`<button class="gx ln2" data-g="${i}"><span>${chip(i)} ${esc(c.n)}</span><i>GPX</i></button>`).join('')}
+${EV.cs.map((c,i)=>`<div class="gx ln2"><span>${chip(i)} ${esc(c.n)}</span><span>${T?`<button data-e="${i}" aria-label="Modifier ${esc(c.n)}">Modifier</button>`:''}<button data-g="${i}" aria-label="GPX ${esc(c.n)}">GPX</button></span></div>`).join('')}
 ${EV.cs.length>1?'<button class="main gr" data-g="all">Partager tous les GPX</button>':''}
 ${T&&T.done?'<button class="lk" data-undo="1">Revenir aux traces d’origine</button>':''}
 ${n?`<div class="bar"><button class="main dark" data-ok="1">Enregistrer ${n} ${n>1?'corrections':'correction'}</button></div>`:''}`;
     box.querySelectorAll('canvas').forEach(c=>draw(c,L[+c.dataset.c]))}
+  // des fusions choisies mais pas enregistrées seraient perdues
+  const lost=()=>!pick.size||confirm('Continuer sans enregistrer les fusions choisies ?');
   box.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,y=box.scrollTop;
     if(d.g)return send(d.g==='all'?files():[files()[+d.g]]);
+    if(d.e)return lost()&&ctx.edit(null,+d.e);
+    if(d.ed)return lost()&&ctx.edit(L[+d.ed].ll);
     if(d.see)return ctx.view(L[+d.see].ll);
     if(d.undo)return confirm('Revenir aux traces d’origine ?')&&T.undo();
     if(d.ok){const ops=[],keep=[],near=[];L.forEach(x=>{const v=pick.get(x.k);if(v>=0){ops.push(...x.opt[v].ops);if(x.t==='ecart')near.push(x.ll)}else if(v===-1)keep.push(x.k)});return T.save(ops,keep,near)}

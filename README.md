@@ -24,3 +24,4 @@ Aucun serveur : les événements créés restent dans le navigateur. Le lien de 
 ## Traces
 - `traces.js` repère les écarts entre GPX (moins de 35 m, même chemin), les petits allers-retours et les départs décalés, puis fusionne ceux choisis dans l'onglet Traces (`corrige.js`). La trace d'origine est gardée dans `o`.
 - Carte, plan et GPX exportés utilisent la même géométrie (`analyse().path`) ; les kilomètres restent ceux du GPX d'origine.
+- `dessin.js` : modification à la main sur la carte (redessiner, couper, déplacer), appliquée à tous les parcours affichés qui passent au même endroit. Ravitos et barrières gardent leur lieu, leurs kilomètres suivent.

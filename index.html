@@ -150,7 +150,12 @@ textarea{display:block;width:100%;border:1.5px solid #c9d2de;border-radius:12px;
 #fix{flex:1;overflow:auto;padding:12px 16px 24px}#fix[hidden]{display:none}
 .fx{display:flex;gap:12px;padding:12px 0;border-bottom:1px solid #dde3ea}.fx>button{flex:none;padding:0;background:none;align-self:flex-start}.fx canvas{display:block;width:110px;height:110px;border-radius:12px}.fx>div{flex:1;min-width:0}.fx p{margin:0 0 8px}
 .op{display:flex;flex-wrap:wrap;gap:6px}.op button{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:44px;padding:5px 10px;border-radius:12px;background:#e9edf3;font-weight:600;font-size:14px;text-align:left}.op button[aria-pressed=true]{background:#fff;box-shadow:inset 0 0 0 2.5px var(--ink)}
-.gx{width:100%;min-height:50px;background:none;border-bottom:1px solid #dde3ea;font-weight:600;font-size:16px;text-align:left}.gx i{color:#0b4fd0;font-weight:700}#fix>.main{margin:14px 0 4px}.bar{position:sticky;bottom:-24px;margin:12px -16px -24px;padding:10px 16px;background:#fff;border-top:1px solid #dde3ea}
+.edit .leaflet-net-pane,.edit .leaflet-neta-pane,.edit .leaflet-dots-pane,.edit .sf,.edit #open,.edit #info,.edit #prof{display:none!important}.edit #panel{padding-bottom:0!important}
+#ed{flex:none;background:#fff;padding:8px 12px calc(10px + env(safe-area-inset-bottom));display:grid;gap:8px;z-index:1200}.sgm,.act{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.sgm{background:#e9edf3;border-radius:12px;padding:4px}.sgm button{min-height:42px;border-radius:9px;background:none;font-size:15px}.sgm [aria-pressed=true]{background:#fff;font-weight:700;box-shadow:0 1px 4px #0002}
+.act button{min-height:46px;border-radius:12px;background:#e9edf3;font-weight:700;font-size:15px;padding:0}.act #e-ok,.act #e-end{background:var(--ink);color:#fff}.act :disabled{opacity:.35}
+#e-st{position:absolute;left:12px;top:12px;z-index:900;background:var(--ink);color:#fff;border-radius:10px;padding:7px 12px;font-weight:700;font-size:14px;pointer-events:none}
+.hd{display:grid;place-items:center;background:none;border:0}.hd i{width:18px;height:18px;border-radius:50%;background:#fff;border:4px solid var(--ink);box-shadow:0 1px 5px #0007}
+.gx button{min-height:48px;background:none;padding:0 0 0 18px;color:#0b4fd0;font-weight:700;font-size:15px}.gx{width:100%;min-height:50px;background:none;border-bottom:1px solid #dde3ea;font-weight:600;font-size:16px;text-align:left}.gx i{color:#0b4fd0;font-weight:700}#fix>.main{margin:14px 0 4px}.bar{position:sticky;bottom:-24px;margin:12px -16px -24px;padding:10px 16px;background:#fff;border-top:1px solid #dde3ea}
 /* partage */
 #shb{position:fixed;inset:0;background:#12233f99;z-index:2500;display:flex;align-items:flex-end}#shb>div{width:100%;max-width:620px;margin:0 auto;background:#fff;border-radius:18px 18px 0 0;padding:10px 16px calc(16px + env(safe-area-inset-bottom));display:grid;gap:8px}.ln2{display:flex!important;align-items:center;justify-content:space-between}.ln2 i{font-style:normal;font-weight:500;font-size:14px}#sh-x{height:44px;background:none;color:var(--soft);font-weight:700}#shb .ln2 b{font-size:18px}
 /* affichage */
@@ -210,7 +215,7 @@ h2{font-size:20px;line-height:1.2;margin:0}.big{display:flex;align-items:baselin
 </main>
 <div id="carte" hidden>
 <header><h1><a href="#" aria-label="Tous les événements"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><svg class="lg" role="img" aria-label="TraceTeam"><use href="#logo"/></svg></a></h1><span id="event"></span><button id="share" aria-label="Partager l’événement"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M5 12v8h14v-8"/></svg></button></header>
-<div id="map" aria-label="Carte des parcours"><div id="msg" role="status" hidden></div></div>
+<div id="map" aria-label="Carte des parcours"><div id="msg" role="status" hidden></div><div id="e-st" role="status" hidden></div></div>
 <button id="hlb" hidden><span id="hlt"></span><b>Retour au plan</b></button>
 <section id="list" hidden aria-label="Détails"><div class="top"><div id="who" role="group" aria-label="Parcours"></div><button id="shut">Fermer</button></div><div id="rows"></div></section>
 <section id="plan" hidden aria-label="Balisage"><button id="p-in" data-in=""></button>
@@ -218,6 +223,7 @@ h2{font-size:20px;line-height:1.2;margin:0}.big{display:flex;align-items:baselin
 <section id="fix" hidden aria-label="Traces"></section>
 <section id="sign" hidden aria-label="Panneau"><div class="top"><button id="s-map">Carte</button><button id="s-jpg">Partager</button><button id="s-x">Fermer</button></div><canvas id="s-c" role="img"></canvas></section>
 <section id="panel"><div id="low"><div id="tabs" role="group" aria-label="Afficher ou masquer les parcours"></div><button id="open">Détails</button></div><div id="info" aria-live="polite"></div><svg id="prof" hidden role="img" aria-label="Profil altimétrique"></svg></section>
+<section id="ed" hidden aria-label="Modifier la trace"><div class="sgm"><button data-m="draw">Redessiner</button><button data-m="cut">Couper</button><button data-m="move">Déplacer</button></div><div class="act"><button id="e-x">Fermer</button><button id="e-un">Annuler</button><button id="e-ok">Enregistrer</button><button id="e-end" hidden>Terminer</button></div></section>
 <nav id="tools" aria-label="Outils"><button data-t="map"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20"/></svg>Carte</button><button data-t="plan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></svg>Balisage</button><button data-t="fix"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3c0 5 7 5 7 10v8M19 3c0 5-7 5-7 10"/></svg>Traces</button></nav>
 </div>
 <div id="shb" hidden><div role="dialog" aria-label="Partager"><div class="ln2"><b>Partager</b><button id="sh-x">Fermer</button></div><button class="main dark ln2" id="sh-ro"><span>Équipes</span><i>lecture seule</i></button><button class="main gr ln2" id="sh-ed"><span>Organisateur</span><i>modifiable</i></button><button class="main gr ln2" id="sh-gpx"><span>Traces GPX</span><i>fichiers à jour</i></button></div></div>
@@ -230,6 +236,7 @@ h2{font-size:20px;line-height:1.2;margin:0}.big{display:flex;align-items:baselin
 <script src="plan.js"></script>
 <script src="affiche.js"></script>
 <script src="balise.js"></script>
+<script src="dessin.js"></script>
 <script src="corrige.js"></script>
 <script src="map.js"></script>
 <script src="app.js"></script>

@@ -168,7 +168,7 @@ function update(){
   $('all').textContent='Tout';$('all').setAttribute('aria-pressed',on.size===R.length);
   R.forEach((c,i)=>$('p'+i).setAttribute('aria-pressed',on.has(i)));
   $('info').innerHTML=sel>=0?resume(R[sel]):!on.size?'<b>Aucun parcours affiché</b>':'';$('info').hidden=on.size>1;
-  map.closePopup();profile();map.invalidateSize({animate:false,pan:false});widths();decorate();drawSplits();
+  map.closePopup();profile();map.invalidateSize({animate:false,pan:false});widths();decorate();drawSplits();if(EV.tr&&$('carte').classList.contains('edit'))ed.draw();
 }
 $('tabs').innerHTML='<button id="all" style="--c:#12233f"></button>'+R.map((c,i)=>`<button id="p${i}" style="--c:${c.c}" aria-label="${c.n}, ${c.lab} km">${c.lab}</button>`).join('');
 $('all').hidden=R.length<2;
@@ -274,8 +274,10 @@ const tips=L.layerGroup().addTo(map);
 function drawNotes(l){tips.clearLayers();l.forEach(o=>{const seen=[];o.spots.forEach(s=>{const c=R[s.ci],q=at(c,(s.a+s.b)/2*c.len/c.tot).ll;if(seen.some(p=>map.distance(p,q)<200))return;seen.push(q);
   L.marker(q,{title:o.text,alt:'Message',zIndexOffset:800,icon:L.divIcon({className:'nt',iconSize:[40,40],html:'<i>!</i>'})}).bindPopup(`<p style="margin:0;font-size:15px">${esc(o.text)}</p>`,{autoPanPadding:[20,20]}).addTo(tips)})})}
 // Traces : écarts à fusionner et GPX à jour
-const fix=corriger(EV,{ravs:i=>ravs(COURSES[i]).map(o=>({...o,q:at(R[i],o.k*1000).ll})),view:ll=>{back();from='fix';$('hlb').lastElementChild.textContent='Retour aux traces';$('hlt').textContent='';if(on.size<R.length){R.forEach((_,i)=>on.add(i));update()}tool('map');$('hlb').hidden=false;map.invalidateSize({pan:false});if(follow){follow=false;paint()}map.setView(ll,18,{animate:false})}});
+const fix=corriger(EV,{edit:(ll,i)=>ed.open(ll,i),ravs:i=>ravs(COURSES[i]).map(o=>({...o,q:at(R[i],o.k*1000).ll})),view:ll=>{back();from='fix';$('hlb').lastElementChild.textContent='Retour aux traces';$('hlt').textContent='';if(on.size<R.length){R.forEach((_,i)=>on.add(i));update()}tool('map');$('hlb').hidden=false;map.invalidateSize({pan:false});if(follow){follow=false;paint()}map.setView(ll,18,{animate:false})}});
 $('sh-gpx').onclick=()=>{$('shb').hidden=true;fix.send()};
-baliser(EV,ctx);let t0='map';try{t0=sessionStorage.getItem('tt:tool')||t0;sessionStorage.removeItem('tt:tool')}catch{}tool(t0);
+// Modification à la main : la carte ne montre plus que les traces à modifier
+const hide=[splits,stops,marks,arrows,tips],ed=EV.tr?dessiner(EV,{map,on,update:()=>update(),enter(){high();tool('map');$('tools').hidden=true;hide.forEach(g=>g.remove());map.closePopup();if(turn){turn=false;aim(0);paint()}map.invalidateSize({pan:false})},leave(){hide.forEach(g=>g.addTo(map));$('tools').hidden=false;tool('fix')}}):null;
+baliser(EV,ctx);let t0='map';try{t0=sessionStorage.getItem('tt:tool')||t0;sessionStorage.removeItem('tt:tool')}catch{}tool(t0);try{const v=JSON.parse(sessionStorage.getItem('tt:view'));sessionStorage.removeItem('tt:view');if(v){map.setView([v[0],v[1]],v[2],{animate:false});toast('Trace enregistrée',2000)}}catch{}
 self.__go=go;self.__map=map;self.__ev=EV;self.__heading=h=>{drawn=0;heading(h,1)};
 }

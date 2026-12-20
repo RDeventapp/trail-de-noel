@@ -78,8 +78,9 @@ function build({cs,NET,INTER,teams,date,rules={}}){
   big.forEach((s,i)=>{const l=big[i-1];s.g=!l?0:l.ci===s.ci?Math.min(20,R[s.ci].eff(l.b,s.a)/5*60):20});
   const cuts=R.map(c=>INTER.flatMap(n=>n.m.flatMap(m=>(m.c[c.d]||[]).map(k=>k*1000))).sort((a,b)=>a-b));
   const S=sun(date,lat0,lon0),day0=S?S.up:480;
-  // à poser une heure avant le départ de la première course qui y passe ; loin sur un ultra, trois heures avant la tête de course
-  const due=e=>Math.min(...N[e].v.map(v=>{const t=R[v.ci].t0;return v.t1<t+180?t-AV:v.t1-180}),rules.pmax??1e9);
+  // tout ce qui sert un jour donné est en place une heure avant le premier départ de ce jour
+  const fst={};R.forEach(c=>{const d=Math.floor(c.t0/1440);fst[d]=Math.min(fst[d]??1e9,c.t0)});
+  const due=e=>Math.min(...N[e].v.map(v=>fst[Math.floor(R[v.ci].t0/1440)]-AV),rules.pmax??1e9);
   const pts=big.flatMap(s=>s.v.map(v=>{const c=R[s.ci],m=Math.max(s.a,Math.min(s.b,(v.a+v.b)/2));return{s,m,x:c.x(m),y:c.y(m)}}));big.forEach(s=>s.bits=[]);
   for(const s of small){const c=R[s.ci],x=c.x((s.a+s.b)/2),y=c.y((s.a+s.b)/2);let q=pts[0],d=1e9;for(const p of pts){const e=Math.hypot(p.x-x,p.y-y);if(e<d){d=e;q=p}}q.s.bits.push({...s,m:q.m})}
   // temps de pose d'un morceau, petits bouts compris (aller et retour)

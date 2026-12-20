@@ -263,6 +263,7 @@ $('rows').addEventListener('keydown',e=>{const t=e.target.closest('[data-n]');if
 const hlPane=map.createPane('hl',map.getPane('rotatePane'));hlPane.style.zIndex=480;hlPane.style.pointerEvents='none';
 const hl=L.layerGroup().addTo(map),hr=L.svg({pane:'hl',padding:1});
 function high(l,text){
+  if(l)map.invalidateSize({pan:false});
   hl.clearLayers();$('hlb').hidden=!l;map.getContainer().classList.toggle('dim',!!l);if(!l)return;
   if(on.size<R.length){R.forEach((_,i)=>on.add(i));update()}
   const B=L.latLngBounds([]);
@@ -271,11 +272,17 @@ function high(l,text){
   ls.forEach(([g,c])=>L.polyline(g,{pane:'hl',renderer:hr,interactive:false,color:c,weight:7,smoothFactor:0}).addTo(hl));
   $('hlt').innerHTML=text;if(follow){follow=false;paint()}map.fitBounds(B,{padding:[30,40],animate:false});
 }
-$('hlb').onclick=()=>{high();$('plan').hidden=false};
+$('hlb').onclick=()=>{high();tool('plan',true)};
+// Deux outils, un seul à l'écran : la carte, ou le balisage
+const ctx={high,go,tool,notes:l=>drawNotes(l),at:(i,d)=>{back();map.setView(at(R[i],d*R[i].len/R[i].tot).ll,16,{animate:false})},save:()=>{EV.save();update()}};
+const back=()=>{$('hlb').hidden=false;$('hlt').textContent='Depuis le plan';map.invalidateSize({pan:false})};
+function tool(t,keep){const p=t==='plan';$('plan').hidden=!p;['map','panel'].forEach(k=>$(k).hidden=p);if(p){$('list').hidden=true;$('hlb').hidden=true;if(!keep){ctx.draw();$('plan').scrollTop=0}}else map.invalidateSize({pan:false});
+  [...$('tools').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t))}
+$('tools').onclick=e=>{const b=e.target.closest('button');if(!b)return;high();tool(b.dataset.t)};
 // Messages rattachés à un lieu : un « ! » sur la carte, le texte au toucher
 const tips=L.layerGroup().addTo(map);
 function drawNotes(l){tips.clearLayers();l.forEach(o=>{const seen=[];o.spots.forEach(s=>{const c=R[s.ci],q=at(c,(s.a+s.b)/2*c.len/c.tot).ll;if(seen.some(p=>map.distance(p,q)<200))return;seen.push(q);
   L.marker(q,{title:o.text,alt:'Message',zIndexOffset:800,icon:L.divIcon({className:'nt',iconSize:[40,40],html:'<i>!</i>'})}).bindPopup(`<p style="margin:0;font-size:15px">${esc(o.text)}</p>`,{autoPanPadding:[20,20]}).addTo(tips)})})}
-baliser(EV,{notes:l=>drawNotes(l),high,go,at:(i,d)=>{map.setView(at(R[i],d*R[i].len/R[i].tot).ll,16,{animate:false})},save:()=>{EV.save();update()}});
+baliser(EV,ctx);tool('map');
 self.__go=go;self.__map=map;self.__ev=EV;self.__heading=h=>{drawn=0;heading(h,1)};
 }

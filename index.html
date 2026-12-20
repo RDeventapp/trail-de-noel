@@ -112,10 +112,8 @@ input:focus{outline:none;border-color:var(--ink)}
 .err{color:#b00020;margin:12px 0}.hint{color:var(--soft);font-size:14px;margin:14px 0}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:3000;background:var(--ink);color:#fff;border-radius:12px;padding:13px 16px;text-align:center;box-shadow:0 3px 14px #0005}
 #event{min-width:0}#event b,#event i{display:block;font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}#acts button,#p-shut{min-height:44px;margin:8px 0 0;border-radius:12px;background:var(--ink);color:#fff;font-weight:700;font-size:15px;padding:0 14px}
-#acts #open{background:#e9edf3;color:var(--ink)}#info{min-height:0}
-#plan{position:fixed;inset:0;background:#fff;z-index:2000;overflow:auto;padding:0 16px calc(28px + env(safe-area-inset-bottom))}
-#p-tabs{display:grid;grid-template-columns:repeat(4,auto);gap:2px;background:#e9edf3;border-radius:12px;padding:4px;margin-bottom:14px}
+#plan{flex:1;min-height:0;background:#fff;overflow:auto;padding:14px 16px 28px}
+#p-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:2px;background:#e9edf3;border-radius:12px;padding:4px;margin-bottom:14px}
 #p-tabs button{min-height:42px;border-radius:9px;background:none;font-size:14px;padding:0 2px}#p-tabs [aria-pressed=true]{background:#fff;font-weight:700;box-shadow:0 1px 4px #0002}#p-tabs :disabled{opacity:.35}
 .ch{font-style:normal;display:inline-block;background:var(--c);color:#fff;border-radius:7px;padding:1px 7px;font-weight:700;font-size:13px}
 .lk{min-height:44px;background:none;padding:0;color:#0b4fd0;font-weight:700;font-size:15px}
@@ -136,6 +134,24 @@ textarea{display:block;width:100%;border:1.5px solid #c9d2de;border-radius:12px;
 .cw{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;margin:12px 0 10px}.cw button{position:relative;background:#fff;border:2px solid #c9d2de;border-radius:14px;padding:20px 4px 10px;display:grid;justify-items:center;align-content:start;gap:2px}
 .cw b{font-size:28px;line-height:1}.cw span{font-weight:700;font-size:14px}.cw small{color:var(--soft);font-size:13px;line-height:1.3;text-align:center}.cw i{position:absolute;top:-11px;font-style:normal;font-weight:700;font-size:12px;background:#00915a;color:#fff;border-radius:8px;padding:1px 8px}
 .cw [aria-pressed=true]{border-color:var(--ink);background:#e9edf3}
+/* deux outils */
+#tools{flex:none;display:grid;grid-template-columns:1fr 1fr;border-top:1px solid #dde3ea;background:#fff;padding:6px 10px calc(6px + env(safe-area-inset-bottom));gap:6px;z-index:1200}
+#tools button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border-radius:12px;background:none;color:var(--soft);font-weight:700;font-size:16px}#tools [aria-pressed=true]{background:var(--ink);color:#fff}
+#open{width:100%;min-height:44px;margin-top:8px;border-radius:12px;background:#e9edf3;color:var(--ink);font-weight:700;font-size:15px}#panel{padding-bottom:10px!important}
+/* informations données au plan */
+#p-in{display:grid;grid-template-columns:1fr auto;align-items:center;width:100%;text-align:left;background:#e9edf3;border-radius:14px;padding:10px 14px;margin-bottom:12px;font-size:16px}#p-in span{grid-column:1;color:var(--soft);font-size:14px}#p-in i{grid-row:1/3;grid-column:2;font-style:normal;font-weight:700;color:#0b4fd0;font-size:15px}
+.ds2{border-top:1px solid #dde3ea}.dh{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;min-height:60px;background:none;padding:0;text-align:left;font-size:17px}.dh span{color:var(--soft);font-size:15px}.dh span:after{content:"";display:inline-block;width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg) translate(-3px,-3px);margin-left:12px}.dh[aria-expanded=true] span:after{transform:rotate(-135deg) translate(-2px,-2px)}
+.db{padding:0 0 18px}.db .hc:first-of-type{margin-top:8px}#p-body>.main{margin-top:18px}
+/* chronologie */
+.dy{font-size:18px;margin:22px 0 6px;padding:8px 12px;background:var(--ink);color:#fff;border-radius:10px}
+.tl{list-style:none;padding:0;margin:0}.tl li{position:relative;display:grid;grid-template-columns:52px minmax(0,1fr) auto;column-gap:26px;margin:0;padding:10px 0;align-items:start}
+.tl time{font-weight:700;font-size:15px;text-align:right;line-height:24px;white-space:nowrap}.tl li:before{content:"";position:absolute;left:63px;top:0;bottom:0;width:2px;background:#c9d2de}.tl li:first-child:before{top:20px}.tl li:last-child:before{bottom:calc(100% - 22px)}
+.tl li:after{content:"";position:absolute;left:57px;top:15px;width:14px;height:14px;border-radius:50%;background:var(--ink)}
+.tl .m:after{left:59px;top:17px;width:10px;height:10px;background:#fff;border:2px solid #8393a8;box-sizing:border-box}.tl .m{color:var(--soft);font-size:15px;line-height:24px}.tl .m time{font-weight:500}
+.tl .r{color:#b3001f}.tl .r time,.tl .r span{font-weight:700}.tl .r:after{background:#b3001f;border-color:#b3001f}.tl .g:after{background:#00915a;border-color:#00915a}.tl .g{color:#00603d}
+.go3{display:block;width:100%;text-align:left;background:none;padding:0;font-size:16px;line-height:24px}.go3>b{display:block;font-size:17px}.go3 small{display:block;color:var(--soft);font-size:14px;line-height:1.4;margin-top:2px}.go3 .kp{color:#a80024}.wy{display:block;padding:2px 0}.wy small{display:inline!important}
+.tl .ck{background:none;height:44px;width:36px;place-items:start end}.ck[aria-pressed=true]{opacity:1}.tl li:has([aria-pressed=true]) .go3{opacity:.45}.bad time,.bad .go3>b{color:#b3001f}
+.ef{margin:0 0 4px;padding:0}.ef summary{color:#0b4fd0}
 /* feuille de route */
 #who{display:flex;gap:6px;margin-bottom:16px}#who button{flex:1;min-height:44px;border-radius:12px;background:#e9edf3;font-weight:700;font-size:16px}#who [aria-pressed=true]{background:var(--c);color:#fff}
 h2{font-size:22px;line-height:1.2;margin:0 0 4px}.big{display:flex;gap:22px;margin-bottom:18px;color:var(--soft)}.big b{font-size:26px;color:var(--ink);margin-right:4px}
@@ -184,9 +200,10 @@ h2{font-size:22px;line-height:1.2;margin:0 0 4px}.big{display:flex;gap:22px;marg
 <button id="hlb" hidden><span id="hlt"></span><b>Retour au plan</b></button>
 <section id="list" hidden aria-label="Détails"><div class="top"><b>Détails</b><button id="shut">Fermer</button></div>
 <div id="who" role="group" aria-label="Parcours"></div><div id="rows"></div></section>
-<section id="plan" hidden aria-label="Plan de balisage"><div class="top"><b>Balisage</b><button id="p-shut">Fermer</button></div>
-<div id="p-tabs" role="group" aria-label="Étape"><button data-v="pose">Poser</button><button data-v="poste">Surveiller</button><button data-v="retire">Retirer</button><button data-v="infos">Infos</button></div><div id="p-body"></div></section>
-<section id="panel"><div id="tabs" role="group" aria-label="Afficher ou masquer les parcours"></div><div id="low"><div id="info" aria-live="polite"></div></div><div id="acts"><button id="open">Détails</button><button id="plan-open">Balisage</button></div><svg id="prof" hidden role="img" aria-label="Profil altimétrique"></svg></section>
+<section id="plan" hidden aria-label="Balisage"><button id="p-in" data-in=""></button>
+<div id="p-tabs" role="group" aria-label="Plan d’action"><button data-v="pose">Balisage</button><button data-v="retire">Débalisage</button><button data-v="poste">Signaleurs</button></div><div id="p-body"></div></section>
+<section id="panel"><div id="tabs" role="group" aria-label="Afficher ou masquer les parcours"></div><div id="low"><div id="info" aria-live="polite"></div></div><button id="open">Détails des parcours</button><svg id="prof" hidden role="img" aria-label="Profil altimétrique"></svg></section>
+<nav id="tools" aria-label="Outils"><button data-t="map"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5zM9 4v13.5M15 6.5V20"/></svg>Carte</button><button data-t="plan"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></svg>Balisage</button></nav>
 </div>
 <div id="toast" role="status" hidden></div>
 <script src="lib/leaflet.js"></script>

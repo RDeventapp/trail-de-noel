@@ -31,7 +31,7 @@ function unpack(s){const p=[],a=[0,0,0];let i=0;while(i<s.length){for(let k=0;k<
 function check(e){
   const J=j=>Number.isInteger(j)&&j>=0&&j<7?j:null,HH=h=>/^\d\d:\d\d$/.test(h)?h:'',t=(v,n)=>String(v??'').slice(0,n),num=v=>Number.isFinite(v)?v:null;
   if(!e||!/^[a-z0-9]{4,20}$/.test(e.id)||!Array.isArray(e.cs)||!e.cs.length)throw Error('événement invalide');
-  return{id:e.id,refl:!!e.refl,rev:e.rev>1&&e.rev<4?e.rev:1,msg:(Array.isArray(e.msg)?e.msg:[]).slice(0,40).map(m=>t(m,240).trim()).filter(Boolean),src:/^[a-z0-9]{4,20}$/.test(e.src)?e.src:'',teams:Number.isInteger(e.teams)&&e.teams>0?Math.min(15,e.teams):null,nom:t(e.nom,80),lieu:t(e.lieu,60),date:ISO.test(e.date)?e.date:'',fin:ISO.test(e.fin)?e.fin:'',cs:e.cs.slice(0,20).map((c,i)=>{
+  return{id:e.id,refl:!!e.refl,rev:e.rev>1&&e.rev<5?e.rev:1,msg:(Array.isArray(e.msg)?e.msg:[]).slice(0,40).map(m=>t(m,240).trim()).filter(Boolean),src:/^[a-z0-9]{4,20}$/.test(e.src)?e.src:'',teams:Number.isInteger(e.teams)&&e.teams>0?Math.min(15,e.teams):null,nom:t(e.nom,80),lieu:t(e.lieu,60),date:ISO.test(e.date)?e.date:'',fin:ISO.test(e.fin)?e.fin:'',cs:e.cs.slice(0,20).map((c,i)=>{
     const p=typeof c.p==='string'?unpack(c.p):c.p;
     if(!Array.isArray(p)||p.length<2||!p.every(q=>q.length===3&&q.every(Number.isFinite)&&Math.abs(q[0])<=85&&Math.abs(q[1])<=180))throw Error('tracé invalide');
     return{n:t(c.n,60),c:/^#[0-9a-f]{6}$/i.test(c.c)?c.c:COL[i%COL.length],h:/^\d\d:\d\d$/.test(c.h)?c.h:'',r:t(c.r,200),v:c.v>0&&c.v<20?c.v:null,j:J(c.j)??0,f:HH(c.f),fj:J(c.fj),fe:c.fe?1:0,b:(Array.isArray(c.b)?c.b:[]).slice(0,20).map(x=>[num(x?.[0]),HH(x?.[1]),J(x?.[2]),x?.[3]?1:0]),p,len:num(c.len)||1,up:num(c.up),dn:num(c.dn),hi:num(c.hi),lo:num(c.lo)}})};
@@ -131,9 +131,8 @@ ${horaires(e,c)}</div>`).join('');ready()};
 }
 
 // --- Carte
-function show(e){
-  if(e.src==='atdp2026'&&e.rev<3){up2(e);try{STORE.put(e)}catch{}}
-  $('carte').hidden=false;$('event').textContent='Analyse des parcours…';
+async function show(e){
+  $('carte').hidden=false;await known(e);$('event').textContent='Analyse des parcours…';
   setTimeout(()=>{
     const lab=labels(e.cs),r=GEO.analyse(e.cs);
     const E={...e,NET:r.NET,INTER:r.INTER,cs:e.cs.map((c,i)=>({...c,d:String(i),lab:lab[i],b:(c.b||[]).map(b=>[...b])}))};
@@ -152,17 +151,24 @@ async function cassis(){
 }
 
 // Le téléphone a déjà les mêmes tracés : on complète cet événement (horaires, ravitos, barrières, noms) sans toucher aux traces ni aux couleurs
+const same=(a,b)=>Math.abs(a.len-b.len)<b.len*.03&&Math.hypot(a.p[0][0]-b.p[0][0],(a.p[0][1]-b.p[0][1])*.73)<.006;
+const match=(e,n)=>e.cs.length===n.cs.length&&n.cs.every(c=>e.cs.some(o=>same(o,c)));
+const MSG=['Zone Natura 2000 : aucune marque au sol, jalons réutilisables uniquement','À pied ou en VTT uniquement : Baume Sourne, Défens et Pichauris','Route des Thermes : traversée de route à surveiller','Avant de retirer : prévenir les coureurs hors délai qui finissent sans dossard'];
+function apply(e,n){
+  const first=e.src!==n.id;
+  e.cs.forEach(o=>{const c=n.cs.find(c=>same(o,c));if(!c)return;const{n:nn,h,j,r,v,up,dn}=c;if(first)Object.assign(o,{n:nn,h,j,r,v,up,dn});
+    // seules les barrières du tableau officiel comptent : on retire celles que l'outil avait calculées
+    o.b=c.b.map(b=>[...b]);if(first||o.fe){o.f=c.f;o.fj=c.fj;o.fe=0}});
+  if(first)Object.assign(e,{date:n.date,fin:n.fin,refl:n.refl,teams:null,src:n.id});
+  if(e.rev<3&&!e.msg.length)e.msg=[...MSG];e.rev=4;return e}
 function merge(n){
-  const all=STORE.all(),old=all.find(e=>e.src===n.id||e.id===n.id);if(old)return old;
-  const near=(a,b)=>Math.abs(a.len-b.len)<b.len*.03&&Math.hypot(a.p[0][0]-b.p[0][0],(a.p[0][1]-b.p[0][1])*.73)<.006;
-  const e=all.find(e=>e.cs.length===n.cs.length&&n.cs.every(c=>e.cs.some(o=>near(o,c))));if(!e)return up2({...n,rev:1,src:n.id});
-  e.cs.forEach(o=>{const{n:nn,h,j,r,f,fj,b,v,up,dn}=n.cs.find(c=>near(o,c));Object.assign(o,{n:nn,h,j,r,f,fj,b,v,up,dn})});
-  return up2(Object.assign(e,{date:n.date,fin:n.fin,refl:n.refl,teams:n.teams,src:n.id}))}
-// deuxième version des infos : barrières de tous les parcours
-const up2=e=>{if(e.rev<2)fillB(e);if(e.rev<3&&!e.msg.length)e.msg=['Zone Natura 2000 : aucune marque au sol, jalons réutilisables uniquement',
-  'À pied ou en VTT uniquement : Baume Sourne, Défens et Pichauris',
-  'Route des Thermes : traversée de route à surveiller',
-  'Avant de retirer : prévenir les coureurs hors délai qui finissent sans dossard'];e.rev=3;return e};
+  const all=STORE.all(),e=all.find(e=>e.src===n.id||e.id===n.id)||all.find(e=>match(e,n));
+  if(!e)return{...n,src:n.id,rev:4,msg:[...MSG]};return e.src===n.id&&e.rev>3?e:apply(e,n)}
+// Courses dont on a le roadbook : reconnues à leur point de départ, complétées toutes seules
+const KNOWN=[{f:'atdp-2026',id:'atdp2026',q:[43.365,5.542]}];
+async function known(e){
+  const k=KNOWN.find(k=>(e.src!==k.id||e.rev<4)&&e.cs.some(c=>Math.hypot(c.p[0][0]-k.q[0],c.p[0][1]-k.q[1])<.03));if(!k)return;
+  try{const r=await fetch(`events/${k.f}.json`);if(!r.ok)return;const n=check(await r.json());if(!match(e,n))return;apply(e,n);try{STORE.put(e)}catch{}toast('Horaires et barrières du roadbook ajoutés')}catch{}}
 
 // --- Navigation : chaque écran a son adresse
 (async()=>{

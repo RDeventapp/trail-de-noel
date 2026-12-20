@@ -17,7 +17,8 @@ function sun(date,lat,lon){
   return{up:noon-4*h,dn:noon+4*h};
 }
 // cs : [{d,p,len,h,j,f,fj,b}] d = clé, len en m, h = départ, j = jour (0 = premier), f et fj = barrière à l'arrivée et son jour, b = [[km,heure,jour]], v = allure de base des barrières en km/h
-function build({cs,NET,INTER,teams=2,date}){
+// rules : limites données par l'organisation, en minutes {pmin,pmax : pose ; rmin,rmax : retrait}
+function build({cs,NET,INTER,teams=2,date,rules={}}){
   const lat0=cs[0].p[0][0],lon0=cs[0].p[0][1],KX=M*Math.cos(lat0*RAD),xy=q=>[(q[1]-lon0)*KX,(q[0]-lat0)*M];
   const R=cs.map(c=>{
     const q=c.p.map(xy),raw=[0];for(let i=1;i<q.length;i++)raw.push(raw[i-1]+Math.hypot(q[i][0]-q[i-1][0],q[i][1]-q[i-1][1]));
@@ -78,7 +79,7 @@ function build({cs,NET,INTER,teams=2,date}){
   const cuts=R.map(c=>INTER.flatMap(n=>n.m.flatMap(m=>(m.c[c.d]||[]).map(k=>k*1000))).sort((a,b)=>a-b));
   const S=sun(date,lat0,lon0),day0=S?S.up:480;
   // à poser une heure avant le départ de la première course qui y passe ; loin sur un ultra, trois heures avant la tête de course
-  const due=e=>Math.min(...N[e].v.map(v=>{const t=R[v.ci].t0;return v.t1<t+180?t-AV:v.t1-180}));
+  const due=e=>Math.min(...N[e].v.map(v=>{const t=R[v.ci].t0;return v.t1<t+180?t-AV:v.t1-180}),rules.pmax??1e9);
   const pts=big.flatMap(s=>s.v.map(v=>{const c=R[s.ci],m=Math.max(s.a,Math.min(s.b,(v.a+v.b)/2));return{s,m,x:c.x(m),y:c.y(m)}}));big.forEach(s=>s.bits=[]);
   for(const s of small){const c=R[s.ci],x=c.x((s.a+s.b)/2),y=c.y((s.a+s.b)/2);let q=pts[0],d=1e9;for(const p of pts){const e=Math.hypot(p.x-x,p.y-y);if(e<d){d=e;q=p}}q.s.bits.push({...s,m:q.m})}
   // temps de pose d'un morceau, petits bouts compris (aller et retour)
@@ -102,7 +103,10 @@ function build({cs,NET,INTER,teams=2,date}){
       const bits=g.flatMap(s=>s.bits);return{n:i+1,s:g,bits,dur:acc,go,end:go+acc,day,eve:go<day*1440+day0+15,len:[...g,...bits].reduce((a,s)=>a+s.b-s.a,0)}})}
   const jobs=split(teams),all=jobs.reduce((a,j)=>a+j.dur,0);
   // nombre d'équipes qui permet de tout poser le matin même
-  let best=0,one=0;for(let n=1;n<=8;n++){const J=split(n);if(!best&&!J.some(j=>j.eve))best=n;if(!one&&J.every(j=>j.dur<=540))one=n}
+  // une équipe tient-elle dans le créneau autorisé ? (de jour, quand elle commence avant le jour de course)
+  const fits=j=>{if(rules.pmin===undefined)return true;if(j.go<rules.pmin)return false;if(!j.eve)return true;const d=(j.day-1)*1440,a=Math.max(d+day0,rules.pmin),b=d+(S?S.dn:1140);return b-a>=j.dur||rules.pmin<=d-1440&&j.dur<=1080};
+  jobs.forEach(j=>j.ok=fits(j));
+  let best=0,one=0,fit=0;for(let n=1;n<=8;n++){const J=split(n);if(!fit&&J.every(fits))fit=n;if(!best&&!J.some(j=>j.eve))best=n;if(!one&&J.every(j=>j.dur<=540))one=n}
   const t0=Math.min(...R.map(c=>c.t0));
   // --- Débaliser : chaque tronçon part avec le dernier serre-file qui y passe
   N.forEach(n=>{if(n.v.length)n.last=n.v.reduce((a,b)=>b.tn>a.tn?b:a)});
@@ -122,7 +126,7 @@ function build({cs,NET,INTER,teams=2,date}){
   const steps=sweep.flatMap(({ci,off,keep})=>{const c=R[ci],st=c.stops.filter(s=>s.d<c.len-1),cut=[0,...st.map(s=>s.d),c.len];
     const clip=(l,a,b)=>l.filter(o=>o.b>a&&o.a<b).map(o=>({...o,a:Math.max(a,o.a),b:Math.min(b,o.b)}));
     return cut.slice(1).map((b,i)=>{const a=cut[i],o=clip(off,a,b),k=clip(keep,a,b);
-      return{ci,a,b,end:b===c.len,est:b===c.len?c.est:st[i].x,t:c.TN(b),off:o,keep:k,len:o.reduce((s,x)=>s+x.b-x.a,0),who:[...new Set(k.flatMap(x=>x.who))].filter(x=>x!==ci)}})}).filter(s=>s.len>=30).sort((a,b)=>a.t-b.t);
+      return{ci,a,b,end:b===c.len,est:b===c.len?c.est:st[i].x,t:c.TN(b),off:o,keep:k,len:o.reduce((s,x)=>s+x.b-x.a,0),who:[...new Set(k.flatMap(x=>x.who))].filter(x=>x!==ci)}})}).filter(s=>s.len>=30).map(s=>({...s,late:rules.rmax!==undefined&&s.t>rules.rmax,t:Math.max(s.t,rules.rmin??-1e9)})).sort((a,b)=>a.t-b.t);
   // --- Barrières : un panneau sur place, un rappel 1 km avant, et quelqu'un pour arrêter les coureurs
   const gates=R.flatMap((c,ci)=>c.stops.map(s=>({ci,d:s.d,t:s.t,x:s.x,end:s.d>c.len-1,t1:c.T1(s.d)-VER}))).sort((a,b)=>a.t-b.t);
   jobs.forEach(j=>{j.signs=[]});
@@ -148,7 +152,12 @@ function build({cs,NET,INTER,teams=2,date}){
   const dark=t=>{if(!S)return false;const x=((t%1440)+1440)%1440;return x<S.up||x>S.dn},span=(a,b)=>{if(b-a>=1440)return true;for(let t=a;t<b;t+=20)if(dark(t))return true;return dark(b)};
   const night=R.map((c,ci)=>{if(dark(c.t0))return{ci,k:0};for(let k=0;k<=c.len;k+=100)if(dark(c.TN(k)))return{ci,k};return null}).filter(Boolean);
   const nl=N.reduce((a,n)=>a+(n.v.some(v=>span(v.t1,v.tn))?n.l:0),0),ni=posts.filter(p=>p.ps.some(q=>span(q.t1,q.tn))).length,ten=x=>Math.ceil(x/10)*10;
-  return{R,N,jobs,best,one,sweep,steps,gates,posts,hold,seps,net,sum:R.reduce((a,c)=>a+c.len,0),night,S,t0,all,
+  // points d'un message : à moins de 60 m d'une portion, et heures de passage des courses à cet endroit
+  const spot=s=>{const c=R[s.ci],o=[];for(let d=s.a;;d+=100){d=Math.min(d,s.b);o.push([c.x(d),c.y(d)]);if(d>=s.b)break}return o};
+  const hits=(sp,ps)=>{const q=sp.flatMap(spot);return ps.some(({ci,a,b})=>{const c=R[ci];for(let d=a;;d+=40){d=Math.min(d,b);const x=c.x(d),y=c.y(d);if(q.some(p=>Math.hypot(p[0]-x,p[1]-y)<60))return true;if(d>=b)return false}})};
+  const when=sp=>{const q=sp.flatMap(spot),w=[];R.forEach((c,ci)=>{let r=null;for(let d=0;d<=c.len;d+=40){const x=c.x(d),y=c.y(d);if(q.some(p=>Math.hypot(p[0]-x,p[1]-y)<60)){r??=[c.T1(d)-VER,0,ci];r[1]=c.TN(d)}else if(r){w.push(r);r=null}}if(r)w.push(r)});
+    const win=[];w.sort((a,b)=>a[0]-b[0]).forEach(([a,b])=>{const l=win.at(-1);l&&a-l[1]<180?l[1]=Math.max(l[1],b):win.push([a,b])});return{win,who:[...new Set(w.map(x=>x[2]))].sort()}};
+  return{hits,when,R,N,jobs,best,one,fit,sweep,steps,gates,posts,hold,seps,net,sum:R.reduce((a,c)=>a+c.len,0),night,S,t0,all,
     kit:{day:ten((net-nl)/100+(INTER.length-ni)*6),night:nl?ten(nl/50+ni*6):0,sep:seps.length,gate:gates.length*2-gates.filter(g=>g.end).length}};
 }
 return{build,hm,min,sun,AV,VER,V1,VN,VB};

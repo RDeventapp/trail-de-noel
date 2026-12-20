@@ -8,6 +8,7 @@ En ligne : https://rdeventapp.github.io/trail-de-noel/
 - `app.js` : accueil, création d'événement, sauvegarde dans le téléphone, partage par lien
 - `geo.js` : lecture des GPX, distance, dénivelé, tronc commun, intersections, sections
 - `plan.js` : calcul du plan de balisage (équipes, barrières, postes, retrait) selon départs et barrières horaires
+- `notes.js` : lecture des messages de l'organisation (lieu, étape, limite d'heure)
 - `balise.js` : écran Balisage
 - `map.js` : carte, position GPS, boussole, profil, détails
 - `events/` : infos de règlements, ajoutées à un événement par un lien `#import-nom`

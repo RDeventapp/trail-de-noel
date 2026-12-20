@@ -10,7 +10,7 @@ function dates(e,m='long'){if(days(e)<2)return jour(e.date,m);const a=D12(e.date
   return(s?a.getDate():a.toLocaleDateString('fr-FR',{day:'numeric',month:m}))+(days(e)===2?' et ':' au ')+jour(e.fin,m)}
 // Kilomètres des ravitos, lus dans le texte saisi (« km 5,5 et 10 »)
 // ou « Pichauris 36, Lascours 70 ». Rend [{k,n}]
-const ravs=c=>[...String(c.r||'').matchAll(/([^\d]*?)(\d+(?:[.,]\d+)?)/g)].map(m=>({k:parseFloat(m[2].replace(',','.')),n:m[1].replace(/^[\s,;]+|\bkm\b|^\s*et\b|[\s:]+$/gi,'').trim()})).filter(o=>o.k>0&&o.k*1000<c.len);
+const ravs=c=>[...String(c.r||'').matchAll(/([^\d]*?)(\d+(?:[.,]\d+)?)/g)].map(m=>({k:parseFloat(m[2].replace(',','.')),n:m[1].replace(/\bkm\b/gi,' ').replace(/^[\s,;]*(et\s)?\s*|[\s:(,;]+$/gi,'').trim()})).filter(o=>o.k>0&&o.k*1000<c.len);
 const ravAt=(c,k)=>ravs(c).find(o=>Math.abs(o.k-k)<.3);
 const COL=['#E4002B','#0B5CFF','#FF8A00','#8A1FC8','#00915A','#D6007F','#007C91','#7A4B1E'];
 let tt=0;const toast=(t,ms=3500)=>{clearTimeout(tt);$('toast').textContent=t;$('toast').hidden=false;tt=setTimeout(()=>$('toast').hidden=true,ms)};
@@ -31,7 +31,7 @@ function unpack(s){const p=[],a=[0,0,0];let i=0;while(i<s.length){for(let k=0;k<
 function check(e){
   const J=j=>Number.isInteger(j)&&j>=0&&j<7?j:null,HH=h=>/^\d\d:\d\d$/.test(h)?h:'',t=(v,n)=>String(v??'').slice(0,n),num=v=>Number.isFinite(v)?v:null;
   if(!e||!/^[a-z0-9]{4,20}$/.test(e.id)||!Array.isArray(e.cs)||!e.cs.length)throw Error('événement invalide');
-  return{id:e.id,refl:!!e.refl,rev:e.rev===2?2:1,src:/^[a-z0-9]{4,20}$/.test(e.src)?e.src:'',teams:Number.isInteger(e.teams)?Math.max(1,Math.min(8,e.teams)):2,nom:t(e.nom,80),lieu:t(e.lieu,60),date:ISO.test(e.date)?e.date:'',fin:ISO.test(e.fin)?e.fin:'',cs:e.cs.slice(0,20).map((c,i)=>{
+  return{id:e.id,refl:!!e.refl,rev:e.rev>1&&e.rev<4?e.rev:1,msg:(Array.isArray(e.msg)?e.msg:[]).slice(0,40).map(m=>t(m,240).trim()).filter(Boolean),src:/^[a-z0-9]{4,20}$/.test(e.src)?e.src:'',teams:Number.isInteger(e.teams)?Math.max(1,Math.min(8,e.teams)):2,nom:t(e.nom,80),lieu:t(e.lieu,60),date:ISO.test(e.date)?e.date:'',fin:ISO.test(e.fin)?e.fin:'',cs:e.cs.slice(0,20).map((c,i)=>{
     const p=typeof c.p==='string'?unpack(c.p):c.p;
     if(!Array.isArray(p)||p.length<2||!p.every(q=>q.length===3&&q.every(Number.isFinite)&&Math.abs(q[0])<=85&&Math.abs(q[1])<=180))throw Error('tracé invalide');
     return{n:t(c.n,60),c:/^#[0-9a-f]{6}$/i.test(c.c)?c.c:COL[i%COL.length],h:/^\d\d:\d\d$/.test(c.h)?c.h:'',r:t(c.r,200),v:c.v>0&&c.v<20?c.v:null,j:J(c.j)??0,f:HH(c.f),fj:J(c.fj),fe:c.fe?1:0,b:(Array.isArray(c.b)?c.b:[]).slice(0,20).map(x=>[num(x?.[0]),HH(x?.[1]),J(x?.[2]),x?.[3]?1:0]),p,len:num(c.len)||1,up:num(c.up),dn:num(c.dn),hi:num(c.hi),lo:num(c.lo)}})};
@@ -97,7 +97,7 @@ function hx(c,x){c.b??=[];if(x==='+')c.b.push([ravs(c).find(o=>!c.b.some(b=>b[0]
 // --- Création et modification
 function form(old){
   $('form').hidden=false;
-  const e=old||{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),nom:'',lieu:'',date:'',fin:'',cs:[]};
+  const e=old||{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),nom:'',lieu:'',date:'',fin:'',msg:[],cs:[]};
   if(old){$('ft').textContent='Modifier l’événement';$('f-ok').textContent='Enregistrer'}
   $('f-nom').value=e.nom;$('f-lieu').value=e.lieu;$('f-date').value=e.date;$('f-fin').value=e.fin||e.date;$('f-refl').checked=!!e.refl;
   const ready=()=>$('f-ok').disabled=!$('f-nom').value.trim()||!e.cs.length;
@@ -132,12 +132,12 @@ ${horaires(e,c)}</div>`).join('');ready()};
 
 // --- Carte
 function show(e){
-  if(e.src==='atdp2026'&&e.rev<2){up2(e);try{STORE.put(e)}catch{}}
+  if(e.src==='atdp2026'&&e.rev<3){up2(e);try{STORE.put(e)}catch{}}
   $('carte').hidden=false;$('event').textContent='Analyse des parcours…';
   setTimeout(()=>{
     const lab=labels(e.cs),r=GEO.analyse(e.cs);
     const E={...e,NET:r.NET,INTER:r.INTER,cs:e.cs.map((c,i)=>({...c,d:String(i),lab:lab[i],b:(c.b||[]).map(b=>[...b])}))};
-    E.save=()=>{e.teams=E.teams;E.cs.forEach((c,i)=>Object.assign(e.cs[i],{h:c.h,j:c.j,r:c.r,f:c.f,fj:c.fj,fe:c.fe,b:c.b,v:c.v}));try{STORE.put(e)}catch{toast('Sauvegarde impossible sur ce téléphone')}};openMap(E);
+    E.save=()=>{e.teams=E.teams;e.msg=E.msg;E.cs.forEach((c,i)=>Object.assign(e.cs[i],{h:c.h,j:c.j,r:c.r,f:c.f,fj:c.fj,fe:c.fe,b:c.b,v:c.v}));try{STORE.put(e)}catch{toast('Sauvegarde impossible sur ce téléphone')}};openMap(E);
     $('share').onclick=async()=>share(e.nom,await toLink(e))},30);
 }
 const script=s=>new Promise((ok,ko)=>{const x=document.createElement('script');x.src=s;x.onload=ok;x.onerror=ko;document.body.append(x)});
@@ -145,21 +145,24 @@ async function cassis(){
   $('carte').hidden=false;await Promise.all([script('data.js'),script('net.js')]);
   const K={Jonction:'Collision','Séparation et jonction':'Séparation et collision'};
   let o={};try{o=JSON.parse(localStorage.getItem('plan:cassis'))||{}}catch{}
-  const E={id:'cassis',teams:o.teams||4,nom:'Trail de Noël',lieu:'Cassis',date:'2026-12-19',tiles:HI,NET,INTER:INTER.map(x=>({...x,k:K[x.k]||x.k})),
+  const E={id:'cassis',teams:o.teams||4,msg:o.msg||[],nom:'Trail de Noël',lieu:'Cassis',date:'2026-12-19',tiles:HI,NET,INTER:INTER.map(x=>({...x,k:K[x.k]||x.k})),
     cs:COURSES.map((c,i)=>({...c,h:c.h.replace('h',':'),j:0,f:'',b:[],len:GEO.measure(c.p).len,...(o.cs?.[i]?.h!==undefined?o.cs[i]:{}),lab:c.d,up:+c.dp,dn:GEO.measure(c.p).dn,hi:Math.max(...c.p.map(p=>p[2])),lo:Math.min(...c.p.map(p=>p[2]))}))};
-  E.save=()=>{try{localStorage.setItem('plan:cassis',JSON.stringify({teams:E.teams,cs:E.cs.map(c=>({h:c.h,r:c.r,f:c.f,fe:c.fe,b:c.b,v:c.v}))}))}catch{}};openMap(E);
+  E.save=()=>{try{localStorage.setItem('plan:cassis',JSON.stringify({teams:E.teams,msg:E.msg,cs:E.cs.map(c=>({h:c.h,r:c.r,f:c.f,fe:c.fe,b:c.b,v:c.v}))}))}catch{}};openMap(E);
   $('share').onclick=()=>share('Trail de Noël',location.origin+location.pathname+'#cassis');
 }
 
 // Le téléphone a déjà les mêmes tracés : on complète cet événement (horaires, ravitos, barrières, noms) sans toucher aux traces ni aux couleurs
 function merge(n){
-  const all=STORE.all(),old=all.find(e=>e.src===n.id||e.id===n.id);if(old)return n.rev>old.rev?up2(old):old;
+  const all=STORE.all(),old=all.find(e=>e.src===n.id||e.id===n.id);if(old)return old;
   const near=(a,b)=>Math.abs(a.len-b.len)<b.len*.03&&Math.hypot(a.p[0][0]-b.p[0][0],(a.p[0][1]-b.p[0][1])*.73)<.006;
-  const e=all.find(e=>e.cs.length===n.cs.length&&n.cs.every(c=>e.cs.some(o=>near(o,c))));if(!e)return up2({...n,src:n.id});
+  const e=all.find(e=>e.cs.length===n.cs.length&&n.cs.every(c=>e.cs.some(o=>near(o,c))));if(!e)return up2({...n,rev:1,src:n.id});
   e.cs.forEach(o=>{const{n:nn,h,j,r,f,fj,b,v,up,dn}=n.cs.find(c=>near(o,c));Object.assign(o,{n:nn,h,j,r,f,fj,b,v,up,dn})});
   return up2(Object.assign(e,{date:n.date,fin:n.fin,refl:n.refl,teams:n.teams,src:n.id}))}
 // deuxième version des infos : barrières de tous les parcours
-const up2=e=>{fillB(e);e.rev=2;return e};
+const up2=e=>{if(e.rev<2)fillB(e);if(e.rev<3&&!e.msg.length)e.msg=['Zone Natura 2000 : aucune marque au sol, jalons réutilisables uniquement',
+  'À pied ou en VTT uniquement : Baume Sourne, Défens et Pichauris',
+  'Route des Thermes : traversée de route à surveiller',
+  'Avant de retirer : prévenir les coureurs hors délai qui finissent sans dossard'];e.rev=3;return e};
 
 // --- Navigation : chaque écran a son adresse
 (async()=>{

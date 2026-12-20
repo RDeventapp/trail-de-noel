@@ -272,6 +272,10 @@ function high(l,text){
   $('hlt').innerHTML=text;if(follow){follow=false;paint()}map.fitBounds(B,{padding:[30,40],animate:false});
 }
 $('hlb').onclick=()=>{high();$('plan').hidden=false};
-baliser(EV,{high,go,at:(i,d)=>{map.setView(at(R[i],d*R[i].len/R[i].tot).ll,16,{animate:false})},save:()=>{EV.save();update()}});
+// Messages rattachés à un lieu : un « ! » sur la carte, le texte au toucher
+const tips=L.layerGroup().addTo(map);
+function drawNotes(l){tips.clearLayers();l.forEach(o=>{const seen=[];o.spots.forEach(s=>{const c=R[s.ci],q=at(c,(s.a+s.b)/2*c.len/c.tot).ll;if(seen.some(p=>map.distance(p,q)<200))return;seen.push(q);
+  L.marker(q,{title:o.text,alt:'Message',zIndexOffset:800,icon:L.divIcon({className:'nt',iconSize:[40,40],html:'<i>!</i>'})}).bindPopup(`<p style="margin:0;font-size:15px">${esc(o.text)}</p>`,{autoPanPadding:[20,20]}).addTo(tips)})})}
+baliser(EV,{notes:l=>drawNotes(l),high,go,at:(i,d)=>{map.setView(at(R[i],d*R[i].len/R[i].tot).ll,16,{animate:false})},save:()=>{EV.save();update()}});
 self.__go=go;self.__map=map;self.__ev=EV;self.__heading=h=>{drawn=0;heading(h,1)};
 }

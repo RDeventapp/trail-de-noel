@@ -31,10 +31,10 @@ function unpack(s){const p=[],a=[0,0,0];let i=0;while(i<s.length){for(let k=0;k<
 function check(e){
   const J=j=>Number.isInteger(j)&&j>=0&&j<7?j:null,HH=h=>/^\d\d:\d\d$/.test(h)?h:'',t=(v,n)=>String(v??'').slice(0,n),num=v=>Number.isFinite(v)?v:null;
   if(!e||!/^[a-z0-9]{4,20}$/.test(e.id)||!Array.isArray(e.cs)||!e.cs.length)throw Error('événement invalide');
-  return{id:e.id,refl:!!e.refl,src:/^[a-z0-9]{4,20}$/.test(e.src)?e.src:'',teams:Number.isInteger(e.teams)?Math.max(1,Math.min(8,e.teams)):2,nom:t(e.nom,80),lieu:t(e.lieu,60),date:ISO.test(e.date)?e.date:'',fin:ISO.test(e.fin)?e.fin:'',cs:e.cs.slice(0,20).map((c,i)=>{
+  return{id:e.id,refl:!!e.refl,rev:e.rev===2?2:1,src:/^[a-z0-9]{4,20}$/.test(e.src)?e.src:'',teams:Number.isInteger(e.teams)?Math.max(1,Math.min(8,e.teams)):2,nom:t(e.nom,80),lieu:t(e.lieu,60),date:ISO.test(e.date)?e.date:'',fin:ISO.test(e.fin)?e.fin:'',cs:e.cs.slice(0,20).map((c,i)=>{
     const p=typeof c.p==='string'?unpack(c.p):c.p;
     if(!Array.isArray(p)||p.length<2||!p.every(q=>q.length===3&&q.every(Number.isFinite)&&Math.abs(q[0])<=85&&Math.abs(q[1])<=180))throw Error('tracé invalide');
-    return{n:t(c.n,60),c:/^#[0-9a-f]{6}$/i.test(c.c)?c.c:COL[i%COL.length],h:/^\d\d:\d\d$/.test(c.h)?c.h:'',r:t(c.r,200),v:c.v>0&&c.v<20?c.v:null,j:J(c.j)??0,f:HH(c.f),fj:J(c.fj),b:(Array.isArray(c.b)?c.b:[]).slice(0,20).map(x=>[num(x?.[0]),HH(x?.[1]),J(x?.[2])]),p,len:num(c.len)||1,up:num(c.up),dn:num(c.dn),hi:num(c.hi),lo:num(c.lo)}})};
+    return{n:t(c.n,60),c:/^#[0-9a-f]{6}$/i.test(c.c)?c.c:COL[i%COL.length],h:/^\d\d:\d\d$/.test(c.h)?c.h:'',r:t(c.r,200),v:c.v>0&&c.v<20?c.v:null,j:J(c.j)??0,f:HH(c.f),fj:J(c.fj),fe:c.fe?1:0,b:(Array.isArray(c.b)?c.b:[]).slice(0,20).map(x=>[num(x?.[0]),HH(x?.[1]),J(x?.[2]),x?.[3]?1:0]),p,len:num(c.len)||1,up:num(c.up),dn:num(c.dn),hi:num(c.hi),lo:num(c.lo)}})};
 }
 const heure=h=>h?h.replace(':','h'):'';
 // Étiquette courte d'un parcours : sa distance, arrondie
@@ -67,19 +67,30 @@ function home(){
     if(b.dataset.a==='sh'&&ev)share(ev.nom,await toLink(ev))};
 }
 
+// Barrières manquantes, calculées comme celles d'un règlement : allure de base, arrondie au quart d'heure supérieur.
+// Un parcours qui a déjà ses barrières ne reçoit que celle de l'arrivée. Les heures calculées sont marquées (4e valeur, ou fe).
+const BASE=4.75;
+function fillB(e){let n=0;e.cs.forEach(c=>{if(!c.h)return;const v=c.v||BASE,[H,M]=c.h.split(':'),t0=+H*60+ +M+1440*(c.j||0),nd=days(e);
+  c.b=(c.b||[]).filter(b=>b[0]&&b[1]).sort((a,b)=>a[0]-b[0]);let k0=0,t=t0;
+  const next=k=>{t+=(k-k0)/v*60;k0=k;const q=Math.ceil(t/15-.01)*15,d=Math.floor(q/1440);return[`${String(Math.floor(q%1440/60)).padStart(2,'0')}:${String(q%60).padStart(2,'0')}`,d<nd?d:null]};
+  if(!c.b.length)ravs(c).forEach(o=>{const[h,j]=next(o.k);c.b.push([o.k,h,j,1]);n++});
+  else c.b.forEach(b=>{const[h,m]=b[1].split(':');let x=+h*60+ +m+1440*(b[2]??c.j??0);while(x<=t)x+=1440;t=x;k0=b[0]});
+  if(!c.f){const[h,j]=next(c.len/1000);c.f=h;c.fj=j;c.fe=1;n++}});return n}
+const ap=x=>x?'≈ ':'';
+
 // --- Horaires d'un parcours : départ, ravitos, barrières. Même bloc à la création et dans l'écran Balisage
 function horaires(e,c){
   const n=days(e),sel=(v,k)=>n<2?'':`<select data-h="${k}" aria-label="Jour">${Array.from({length:n},(_,j)=>`<option value="${j}" ${j===(v??c.j??0)?'selected':''}>${dayOf(e,j)}</option>`).join('')}</select>`;
   return`<div class="hz"><b>Départ</b>${sel(c.j,'j')}<input type="time" data-h="h" aria-label="Heure de départ" value="${c.h||''}"></div>
 <div class="hz"><b>Ravitos</b><input data-h="r" aria-label="Kilomètres des ravitos" value="${esc(c.r||'')}" placeholder="km 5,5 et 10" maxlength="200"></div>
 <div class="hs"><b>Barrières horaires</b>
-${(c.b||[]).map((b,i)=>`<div class="hz"><span class="kmi">km<input inputmode="decimal" data-h="b${i}k" aria-label="Kilomètre de la barrière" value="${b[0]?fr(b[0]):''}"></span>${sel(b[2],`b${i}j`)}<input type="time" data-h="b${i}h" aria-label="Heure de la barrière" value="${b[1]||''}"><button class="x" data-hx="${i}" aria-label="Retirer cette barrière">✕</button></div>`).join('')}
-<div class="hz"><span class="kmi">Arrivée</span>${sel(c.fj,'fj')}<input type="time" data-h="f" aria-label="Barrière à l’arrivée" value="${c.f||''}"><i class="x"></i></div>
+${(c.b||[]).map((b,i)=>`<div class="hz"><span class="kmi">km<input inputmode="decimal" data-h="b${i}k" aria-label="Kilomètre de la barrière" value="${b[0]?fr(b[0]):''}"></span>${sel(b[2],`b${i}j`)}<input type="time" class="${b[3]?'ca':''}" data-h="b${i}h" aria-label="Heure de la barrière" value="${b[1]||''}"><button class="x" data-hx="${i}" aria-label="Retirer cette barrière">✕</button></div>`).join('')}
+<div class="hz"><span class="kmi">Arrivée</span>${sel(c.fj,'fj')}<input type="time" class="${c.fe?'ca':''}" data-h="f" aria-label="Barrière à l’arrivée" value="${c.f||''}"><i class="x"></i></div>
 <button class="lk" data-hx="+">+ Ajouter une barrière</button>
 <div class="hz"><span>Allure de base (facultatif)</span><span class="kmi"><input inputmode="decimal" data-h="v" aria-label="Allure de base en km/h" value="${c.v?fr(c.v):''}">km/h</span></div></div>`}
 function setH(c,k,v){
-  if(k==='j'||k==='fj')c[k]=+v;else if(k==='v'){const n=parseFloat(v.replace(',','.'));c.v=n>0&&n<20?n:null}else if(k==='h'||k==='f'||k==='r')c[k]=v;
-  else{const m=/^b(\d+)([khj])$/.exec(k),b=c.b[+m[1]];if(m[2]==='k'){const n=parseFloat(v.replace(',','.'));b[0]=n>0&&n*1000<c.len?n:null}else if(m[2]==='h')b[1]=v;else b[2]=+v}}
+  if(k==='f'||k==='fj')c.fe=0;if(k==='j'||k==='fj')c[k]=+v;else if(k==='v'){const n=parseFloat(v.replace(',','.'));c.v=n>0&&n<20?n:null}else if(k==='h'||k==='f'||k==='r')c[k]=v;
+  else{const m=/^b(\d+)([khj])$/.exec(k),b=c.b[+m[1]];b[3]=0;if(m[2]==='k'){const n=parseFloat(v.replace(',','.'));b[0]=n>0&&n*1000<c.len?n:null}else if(m[2]==='h')b[1]=v;else b[2]=+v}}
 // Une barrière se trouve souvent à un ravito : on propose le premier qui n'en a pas
 function hx(c,x){c.b??=[];if(x==='+')c.b.push([ravs(c).find(o=>!c.b.some(b=>b[0]===o.k))?.k??null,'',null]);else c.b.splice(+x,1)}
 
@@ -121,11 +132,12 @@ ${horaires(e,c)}</div>`).join('');ready()};
 
 // --- Carte
 function show(e){
+  if(e.src==='atdp2026'&&e.rev<2){up2(e);try{STORE.put(e)}catch{}}
   $('carte').hidden=false;$('event').textContent='Analyse des parcours…';
   setTimeout(()=>{
     const lab=labels(e.cs),r=GEO.analyse(e.cs);
     const E={...e,NET:r.NET,INTER:r.INTER,cs:e.cs.map((c,i)=>({...c,d:String(i),lab:lab[i],b:(c.b||[]).map(b=>[...b])}))};
-    E.save=()=>{e.teams=E.teams;E.cs.forEach((c,i)=>Object.assign(e.cs[i],{h:c.h,j:c.j,r:c.r,f:c.f,fj:c.fj,b:c.b,v:c.v}));try{STORE.put(e)}catch{toast('Sauvegarde impossible sur ce téléphone')}};openMap(E);
+    E.save=()=>{e.teams=E.teams;E.cs.forEach((c,i)=>Object.assign(e.cs[i],{h:c.h,j:c.j,r:c.r,f:c.f,fj:c.fj,fe:c.fe,b:c.b,v:c.v}));try{STORE.put(e)}catch{toast('Sauvegarde impossible sur ce téléphone')}};openMap(E);
     $('share').onclick=async()=>share(e.nom,await toLink(e))},30);
 }
 const script=s=>new Promise((ok,ko)=>{const x=document.createElement('script');x.src=s;x.onload=ok;x.onerror=ko;document.body.append(x)});
@@ -135,17 +147,19 @@ async function cassis(){
   let o={};try{o=JSON.parse(localStorage.getItem('plan:cassis'))||{}}catch{}
   const E={id:'cassis',teams:o.teams||4,nom:'Trail de Noël',lieu:'Cassis',date:'2026-12-19',tiles:HI,NET,INTER:INTER.map(x=>({...x,k:K[x.k]||x.k})),
     cs:COURSES.map((c,i)=>({...c,h:c.h.replace('h',':'),j:0,f:'',b:[],len:GEO.measure(c.p).len,...(o.cs?.[i]?.h!==undefined?o.cs[i]:{}),lab:c.d,up:+c.dp,dn:GEO.measure(c.p).dn,hi:Math.max(...c.p.map(p=>p[2])),lo:Math.min(...c.p.map(p=>p[2]))}))};
-  E.save=()=>{try{localStorage.setItem('plan:cassis',JSON.stringify({teams:E.teams,cs:E.cs.map(c=>({h:c.h,r:c.r,f:c.f,b:c.b,v:c.v}))}))}catch{}};openMap(E);
+  E.save=()=>{try{localStorage.setItem('plan:cassis',JSON.stringify({teams:E.teams,cs:E.cs.map(c=>({h:c.h,r:c.r,f:c.f,fe:c.fe,b:c.b,v:c.v}))}))}catch{}};openMap(E);
   $('share').onclick=()=>share('Trail de Noël',location.origin+location.pathname+'#cassis');
 }
 
 // Le téléphone a déjà les mêmes tracés : on complète cet événement (horaires, ravitos, barrières, noms) sans toucher aux traces ni aux couleurs
 function merge(n){
-  const all=STORE.all(),old=all.find(e=>e.src===n.id||e.id===n.id);if(old)return old;
+  const all=STORE.all(),old=all.find(e=>e.src===n.id||e.id===n.id);if(old)return n.rev>old.rev?up2(old):old;
   const near=(a,b)=>Math.abs(a.len-b.len)<b.len*.03&&Math.hypot(a.p[0][0]-b.p[0][0],(a.p[0][1]-b.p[0][1])*.73)<.006;
-  const e=all.find(e=>e.cs.length===n.cs.length&&n.cs.every(c=>e.cs.some(o=>near(o,c))));if(!e)return{...n,src:n.id};
+  const e=all.find(e=>e.cs.length===n.cs.length&&n.cs.every(c=>e.cs.some(o=>near(o,c))));if(!e)return up2({...n,src:n.id});
   e.cs.forEach(o=>{const{n:nn,h,j,r,f,fj,b,v,up,dn}=n.cs.find(c=>near(o,c));Object.assign(o,{n:nn,h,j,r,f,fj,b,v,up,dn})});
-  return Object.assign(e,{date:n.date,fin:n.fin,refl:n.refl,teams:n.teams,src:n.id})}
+  return up2(Object.assign(e,{date:n.date,fin:n.fin,refl:n.refl,teams:n.teams,src:n.id}))}
+// deuxième version des infos : barrières de tous les parcours
+const up2=e=>{fillB(e);e.rev=2;return e};
 
 // --- Navigation : chaque écran a son adresse
 (async()=>{

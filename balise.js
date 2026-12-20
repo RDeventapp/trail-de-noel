@@ -22,15 +22,16 @@ ${P.jobs.map((j,i)=>li('p'+j.s.map(s=>s.ci+':'+Math.round(s.a/100)+'-'+Math.roun
 <p class="nb"><b>${P.kit.day+P.kit.night}</b> balises${EV.refl?', toutes réfléchissantes':P.kit.night?`, dont <b>${P.kit.night}</b> réfléchissantes`:''}<br><b>${P.kit.sep}</b> panneaux de séparation${P.kit.gate?`<br><b>${P.kit.gate}</b> panneaux de barrière horaire`:''}</p>
 <details><summary>Comment baliser</summary><ol><li>Avance dans le sens de la course : l’un pose, l’autre vérifie.</li><li>Intersection : 3 balises avant, 2 après, 1 à 50 m. Barre le mauvais chemin.</li><li>Ailleurs : toujours une balise en vue.</li><li>Barrière horaire : un panneau avec l’heure sur place, un rappel 1 km avant.</li></ol></details>${hour}`},
     poste(){
-      const g=P.gates.map((x,i)=>li('',(x.end?'e':'g')+i,`Barrière ${T(x.t)}`,`${chip(x.ci)} ${x.end?'arrivée':nm(x.ci,x.d)+'km '+km(x.d)}`,`dès ${T(x.t1)}`)).join('');
+      const g=P.gates.map((x,i)=>li('',(x.end?'e':'g')+i,`Barrière ${ap(x.x)}${T(x.t)}`,`${chip(x.ci)} ${x.end?'arrivée':nm(x.ci,x.d)+'km '+km(x.d)}`,`dès ${T(x.t1)}`)).join('');
       const h=P.hold.map((h,i)=>{const t=EV.INTER[h.p[0].i].t,w=[...new Set(h.p.flatMap(p=>p.ps.map(x=>x.ci)))].sort((x,y)=>x-y);
         return li('','n'+h.p[0].n,t||'Intersection '+h.p.map(p=>p.n).join(' et '),(t?'n° '+h.p.map(p=>p.n).join(' et ')+' ':'')+w.map(chip).join(' '),h.win.map(([a,b])=>`<span class="w">${T(a)} → ${Math.floor(a/1440)===Math.floor(b/1440)?PLAN.hm(b):T(b)}</span>`).join(''))}).join('');
       return`<div class="hero"><b>${P.hold.length+P.gates.length} postes</b><span>${P.gates.length?`${P.gates.length} barrière${P.gates.length>1?'s':''} et ${P.hold.length} séparations`:'aux séparations les plus délicates'}</span></div>${g}${h}<p class="nb">Ajoute les traversées de route : elles ne sont pas dans un GPX.</p>${P.gates.length?'':'<button class="lk" data-edit="1">Ajouter les barrières horaires</button>'}`},
     retire(){
       return`<div class="hero"><b>Derrière le serre-file</b><span>sur la carte, vert : à retirer, rouge : à laisser</span></div>
 ${P.steps.map((s,i)=>li(`r${s.ci}:${Math.round(s.a)}-${Math.round(s.b)}`,'s'+i,`${chip(s.ci)} ${s.end?'Arrivée':nm(s.ci,s.b).slice(0,-2)||'Barrière km '+km(s.b)}`,`${km(s.len)} km à retirer${s.end?'':', barrière fermée'}`,(s.est?'≈ ':'')+T(s.t))).join('')}
-${P.steps.some(s=>s.est)?'<p class="nb">≈ heure estimée, sans barrière à l’arrivée.</p><button class="lk" data-edit="1">Ajouter les barrières horaires</button>':hour}`},
+${P.steps.some(s=>s.est)?'<p class="nb">≈ heure calculée, à valider par l’organisation.</p><button class="lk" data-edit="1">Voir les barrières horaires</button>':hour}`},
     heure(){return`${P.missing?'<div class="hero"><b>Horaires</b><span>donne l’heure de départ de chaque course</span></div>':'<div class="hero"><b>Horaires</b><span>le plan suit chaque changement</span></div>'}
+${EV.cs.some(c=>c.h&&(!c.f||c.fe))?`<button class="lk" data-fill="1">Calculer les barrières manquantes</button><p class="sm">Au rythme de base du parcours, ou ${fr(BASE)} km/h. En pointillé : heures calculées, à valider.</p>`:''}
 ${EV.cs.map((c,i)=>`<div class="hc" data-i="${i}" style="--c:${c.c}"><h4>${esc(c.n)}</h4>${horaires(EV,c)}</div>`).join('')}<button class="main dark" data-edit="0">Voir le plan</button>`}
   };
   const draw=()=>{calc();if(P.missing)edit=true;$('p-tabs').hidden=edit;
@@ -46,8 +47,9 @@ ${EV.cs.map((c,i)=>`<div class="hc" data-i="${i}" style="--c:${c.c}"><h4>${esc(c
     else if(x.t){EV.teams=Math.max(1,Math.min(8,(EV.teams||2)+ +x.t));ctx.save();draw()}
     else if(x.k){fait[x.k]=!fait[x.k];b.setAttribute('aria-pressed',fait[x.k]);try{localStorage.setItem(FK,JSON.stringify(fait))}catch{}}
     else if(x.see)see(x.see);
+    else if(x.fill){const n=fillB(EV);ctx.save();draw();toast(n?`${n} barrière${n>1?'s':''} ajoutée${n>1?'s':''}`:'Toutes les barrières sont déjà là')}
     else if(x.hx){hx(C(+b.closest('[data-i]').dataset.i),x.hx);ctx.save();draw()}};
-  box.onchange=e=>{const h=e.target.dataset.h;if(h){setH(C(+e.target.closest('[data-i]').dataset.i),h,e.target.value);ctx.save()}};
+  box.onchange=e=>{const h=e.target.dataset.h;if(h){e.target.classList.remove('ca');setH(C(+e.target.closest('[data-i]').dataset.i),h,e.target.value);ctx.save()}};
   $('plan-open').onclick=()=>{ctx.high();edit=false;draw();box.hidden=false;box.scrollTop=0};
   self.__plan=()=>P;
 }

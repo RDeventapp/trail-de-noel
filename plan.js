@@ -29,9 +29,9 @@ function build({cs,NET,INTER,teams=2,date}){
     let T1=null,TN=null,est=true;const stops=[];
     if(t0!==null){
       // dernier coureur : ligne droite (en effort) d'une barrière à la suivante, puis allure prudente après la dernière
-      const bs=[...(c.b||[]).filter(x=>x[0]>0&&x[0]*1000<c.len&&min(x[1])!==null),...(min(c.f)!==null?[[c.len/1000,c.f,c.fj]]:[])].sort((a,b)=>a[0]-b[0]);
-      const P=[[0,t0+5]];for(const[km,h,j]of bs){let t=min(h)+1440*(j??c.j??0);while(t<=P.at(-1)[1])t+=1440;P.push([at(E,km*1000),t]);stops.push({d:km*1000,t})}
-      est=min(c.f)===null;
+      const bs=[...(c.b||[]).filter(x=>x[0]>0&&x[0]*1000<c.len&&min(x[1])!==null),...(min(c.f)!==null?[[c.len/1000,c.f,c.fj,c.fe]]:[])].sort((a,b)=>a[0]-b[0]);
+      const P=[[0,t0+5]];for(const[km,h,j,x]of bs){let t=min(h)+1440*(j??c.j??0);while(t<=P.at(-1)[1])t+=1440;P.push([at(E,km*1000),t]);stops.push({d:km*1000,t,x:!!x})}
+      est=min(c.f)===null||!!c.fe;
       const last=P.at(-1),end=E.at(-1);if(last[0]<end-.01){const d=stops.at(-1)?.d||0;P.push([end,last[1]+(c.v?(c.len-d)/1000/c.v*60:(end-last[0])/VN*60)])}
       T1=d=>t0+at(E,d)/V1*60;
       TN=d=>{const e=at(E,d);let i=1;while(i<P.length-1&&P[i][0]<e)i++;const a=P[i-1],b=P[i];return a[1]+(b[1]-a[1])*Math.min(1,(e-a[0])/((b[0]-a[0])||1))};
@@ -122,9 +122,9 @@ function build({cs,NET,INTER,teams=2,date}){
   const steps=sweep.flatMap(({ci,off,keep})=>{const c=R[ci],st=c.stops.filter(s=>s.d<c.len-1),cut=[0,...st.map(s=>s.d),c.len];
     const clip=(l,a,b)=>l.filter(o=>o.b>a&&o.a<b).map(o=>({...o,a:Math.max(a,o.a),b:Math.min(b,o.b)}));
     return cut.slice(1).map((b,i)=>{const a=cut[i],o=clip(off,a,b),k=clip(keep,a,b);
-      return{ci,a,b,end:b===c.len,est:b===c.len?c.est:false,t:c.TN(b),off:o,keep:k,len:o.reduce((s,x)=>s+x.b-x.a,0),who:[...new Set(k.flatMap(x=>x.who))].filter(x=>x!==ci)}})}).filter(s=>s.len>=30).sort((a,b)=>a.t-b.t);
+      return{ci,a,b,end:b===c.len,est:b===c.len?c.est:st[i].x,t:c.TN(b),off:o,keep:k,len:o.reduce((s,x)=>s+x.b-x.a,0),who:[...new Set(k.flatMap(x=>x.who))].filter(x=>x!==ci)}})}).filter(s=>s.len>=30).sort((a,b)=>a.t-b.t);
   // --- Barrières : un panneau sur place, un rappel 1 km avant, et quelqu'un pour arrêter les coureurs
-  const gates=R.flatMap((c,ci)=>c.stops.map(s=>({ci,d:s.d,t:s.t,end:s.d>c.len-1,t1:c.T1(s.d)-VER}))).sort((a,b)=>a.t-b.t);
+  const gates=R.flatMap((c,ci)=>c.stops.map(s=>({ci,d:s.d,t:s.t,x:s.x,end:s.d>c.len-1,t1:c.T1(s.d)-VER}))).sort((a,b)=>a.t-b.t);
   jobs.forEach(j=>{j.signs=[]});
   gates.forEach(g=>{const c=R[g.ci];for(const d of g.end?[g.d-1000]:[g.d-1000,g.d]){if(d<=0)continue;const v=c.v.reduce((a,v)=>Math.abs((v.a+v.b)/2-d)-(v.b-v.a)/2<Math.abs((a.a+a.b)/2-d)-(a.b-a.a)/2?v:a);
     const l=jobs.filter(j=>[...j.s,...j.bits].some(s=>s.v.some(w=>w.e===v.e)));const j=l.find(j=>j.s.some(s=>s.ci===g.ci&&d>=s.a&&d<=s.b))||l[0]||jobs[0];j.signs.push({ci:g.ci,d,x:c.x(d),y:c.y(d),t:g.t})}});

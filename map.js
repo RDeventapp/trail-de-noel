@@ -89,10 +89,12 @@ const card=x=>`<b>${x.p.t?x.n+'. '+x.p.t:'Intersection '+x.n}</b><p class="ty">$
 // Ravitos et barrières horaires des parcours affichés
 const stops=L.layerGroup().addTo(map);
 function drawStops(){
-  stops.clearLayers();if(map.getZoom()<(EV.tiles?13.5:12))return;const rv=[],P=(i,k)=>at(R[i],k*1000*R[i].len/R[i].tot).ll;
+  stops.clearLayers();if(map.getZoom()<(EV.tiles?13.5:12))return;const rv=[],bp=[],P=(i,k)=>at(R[i],k*1000*R[i].len/R[i].tot).ll;
   COURSES.forEach((c,i)=>{if(!on.has(i))return;
     ravs(c).forEach(({k})=>{const q=P(i,k);if(!rv.some(o=>map.distance(o,q)<150))rv.push(q)});
-    [...(c.b||[]),...(c.f?[[c.len/1000-.001,c.f]]:[])].forEach(([k,h])=>{if(k&&h)L.marker(P(i,k),{interactive:false,keyboard:false,zIndexOffset:700,icon:L.divIcon({className:'bm',iconSize:[0,0],html:`<b style="--c:${c.c}">${heure(h)}</b>`})}).addTo(stops)})});
+    if(map.getZoom()>=13||on.size===1)[...(c.b||[]),...(c.f?[[c.len/1000-.001,c.f,0,c.fe]]:[])].forEach(([k,h,,x])=>{if(!k||!h)return;const q=P(i,k);let o=bp.find(o=>map.distance(o.q,q)<250);o||bp.push(o={q,t:''});
+      o.t+=`<b style="--c:${c.c}">${ap(x)}${heure(h)}${k>c.len/1000-.01?' arrivée':''}</b>`})});
+  bp.forEach(o=>L.marker(o.q,{interactive:false,keyboard:false,zIndexOffset:700,icon:L.divIcon({className:'bm',iconSize:[0,0],html:`<div>${o.t}</div>`})}).addTo(stops));
   rv.forEach(q=>L.marker(q,{interactive:false,keyboard:false,zIndexOffset:650,icon:L.divIcon({className:'',iconSize:[28,28],html:'<div class="rv"><svg viewBox="0 0 24 24"><path d="M6 5h12l-1.6 15H7.6zM6.6 10.5h10.8"/></svg></div>'})}).addTo(stops));
 }
 function drawSplits(){
@@ -112,7 +114,7 @@ function list(){
     const out=oth(x=>x.a===m.a&&x.b!==m.b),inn=oth(x=>x.b===m.b&&x.a!==m.a),dir=m.s.replace('légèrement','un peu').replace(/demi-tour.*/,'demi-tour');
     if(out.length||inn.length)rows.push([k,[out.length&&`Séparation ${q(out)}`,inn.length&&`Collision ${q(inn)}`].filter(Boolean).join('<br>'),out.length?dir:'',i+1])})));
   const nb=rows.length;if(!more)rows.length=0;
-  const bs=(e.b||[]).filter(b=>b[0]&&b[1]),bt=b=>`<b class="bh">Barrière ${heure(b[1])}</b>`;
+  const bs=(e.b||[]).filter(b=>b[0]&&b[1]),bt=b=>`<b class="bh">Barrière ${ap(b[3])}${heure(b[1])}</b>`;
   ravs(e).forEach(o=>{const b=bs.find(b=>ravAt(e,b[0])?.k===o.k);rows.push([o.k,`<b>${esc(o.n)||'Ravito'}</b>${b?'<br>'+bt(b):''}`,o.n?'ravito':'',0])});
   bs.forEach(b=>ravAt(e,b[0])||rows.push([b[0]+.0002,bt(b),days(EV)>1?dayOf(EV,b[2]??e.j??0):'',0]));
   rows.sort((a,b)=>a[0]-b[0]);
@@ -120,7 +122,7 @@ function list(){
 <div class="big"><span><b>${k1(c.tot)}</b>km</span>${c.up==null?'':`<span><b>${c.up}</b>m D+</span><span><b>${c.dn}</b>m D−</span>`}</div>
 <ul class="way" style="--c:${c.c}"><li class="e"><b>0</b><span><b>Départ${e.h?' '+heure(e.h):''}</b></span>${days(EV)>1?`<small>${dayOf(EV,e.j||0)}</small>`:''}</li>
 ${rows.map(([k,t,d,n])=>`<li ${n?`data-n="${n}" tabindex="0" role="button"`:''}><b>${fr(k.toFixed(1))}</b><span>${t}</span><small>${d}</small></li>`).join('')}
-<li class="e"><b>${k1(c.tot)}</b><span><b>Arrivée</b>${e.f?` <b class="bh">Barrière ${heure(e.f)}</b>`:''}</span></li></ul>${nb?`<button id="more">${more?'Masquer':'Voir'} les ${nb} séparations et collisions</button>`:''}`;
+<li class="e"><b>${k1(c.tot)}</b><span><b>Arrivée</b>${e.f?` <b class="bh">Barrière ${ap(e.fe)}${heure(e.f)}</b>`:''}</span></li></ul>${nb?`<button id="more">${more?'Masquer':'Voir'} les ${nb} séparations et collisions</button>`:''}`;
 }
 $('who').addEventListener('click',e=>{const b=e.target.closest('button');if(b){cur=+b.dataset.i;list();$('list').scrollTop=0}});
 function go(n){$('list').hidden=true;if(follow){follow=false;paint()}map.setView(INTER[n-1].ll,17,{animate:false});
